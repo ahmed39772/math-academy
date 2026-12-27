@@ -51,9 +51,20 @@
     async function loadQuestions() {
       document.getElementById("examTitle").textContent = `اختبار: ${examId}`;
       try {
-        const r = await fetch(`${GAS_URL}?action=questions&examId=${encodeURIComponent(examId)}&t=${Date.now()}`);
+        const code = encodeURIComponent(params.get("code") || localStorage.getItem("vip_code") || "");
+        const r = await fetch(`${GAS_URL}?action=questions&examId=${encodeURIComponent(examId)}&code=${code}&t=${Date.now()}`);
         const d = await r.json();
+        if (d.locked) {
+          document.getElementById("qBox").textContent = d.error || "هذا الاختبار خاص ويتطلب كود طالب.";
+          return;
+        }
         QS = (d.questions || []).map(row => ({
+          type: String(row.type || "mcq").toLowerCase(),
+          q: row.q,
+          opts: [row.opt1, row.opt2, row.opt3, row.opt4].filter(v => v !== undefined && String(v).trim() !== ""),
+          ans: row.ans
+        }));
+      } catch {}
           type: String(row.type || "mcq").toLowerCase(),
           q: row.q,
           opts: [row.opt1, row.opt2, row.opt3, row.opt4].filter(v => v !== undefined && String(v).trim() !== ""),
