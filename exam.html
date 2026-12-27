@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>اختبار الرياضيات التفاعلي</title>
+  <style>
+    body { margin:0; font-family:"Segoe UI",Tahoma,Arial,sans-serif; background:#f4f6f9; color:#1f2937; }
+    .top { position:sticky; top:0; background:#13294b; color:#fff; padding:14px 20px; display:flex; justify-content:space-between; align-items:center; }
+    .wrap { max-width:920px; margin:20px auto 60px; padding:0 16px; }
+    .card { background:#fff; border:1px solid #dce3ec; border-radius:14px; padding:20px; margin-bottom:14px; }
+    .map { display:grid; grid-template-columns:repeat(auto-fill,minmax(38px,1fr)); gap:6px; margin-top:10px; }
+    .nav-btn { padding:8px 0; border:1px solid #cbd5e1; background:#fff; border-radius:8px; cursor:pointer; font-weight:700; }
+    .nav-btn.answered { background:#ccfbf1; border-color:#0f766e; }
+    .nav-btn.current { outline:2px solid #13294b; }
+    .opt { display:block; border:1px solid #dce3ec; border-radius:10px; padding:12px; margin-top:8px; cursor:pointer; }
+    .btn { background:#0f766e; color:#fff; border:0; padding:11px 18px; border-radius:9px; cursor:pointer; font-weight:700; }
+    .btn.sec { background:#475569; }
+    input { width:100%; padding:10px 12px; border:1px solid #cbd5e1; border-radius:9px; margin-bottom:10px; box-sizing:border-box; }
+  </style>
+</head>
+<body>
+  <div class="top">
+    <strong id="examTitle">اختبار الرياضيات</strong>
+    <span id="timer">40:00</span>
+  </div>
+  <div class="wrap">
+    <div class="card">
+      <input id="studentName" placeholder="الاسم الثلاثي للطالب (ممنوع التكرار)" required />
+      <div class="map" id="navMap"></div>
+    </div>
+    <div class="card" id="qBox">جاري تحميل الأسئلة...</div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;">
+      <button class="btn sec" id="prevBtn">السابق</button>
+      <button class="btn sec" id="nextBtn">التالي</button>
+      <button class="btn" id="submitBtn">تسليم الاختبار</button>
+    </div>
+    <div id="result"></div>
+  </div>
+  <script>
+    const GAS_URL = "https://script.google.com/macros/s/AKfycbw-D0A2C8_kiE3pMG39-42LXfvnOSvfjBZOp8SKpSvYGwBoOQh-cHTgJ0jmCqW8mkQkGQ/exec";
+    const params = new URLSearchParams(location.search);
+    const examId = params.get("id") || "g4_50q";
+    const durationMin = Number(params.get("duration") || 40);
+
+    let QS = [], cur = 0, answers = [], rem = durationMin * 60, done = false, iv = null;
+    const norm = s => s.trim().replace(/\s+/g," ").replace(/[أإآ]/g,"ا").replace(/ة/g,"ه").toLowerCase();
+    const takenKey = () => `quiz_taken_${examId}`;
+    const taken = () => JSON.parse(localStorage.getItem(takenKey()) || "[]");
+
+    async function loadQuestions() {
+      document.getElementById("examTitle").textContent = `اختبار: ${examId}`;
+      try {
+        const r = await fetch(`${GAS_URL}?action=questions&examId=${encodeURIComponent(examId)}&t=${Date.now()}`);
+        const d = await r.json();
+        QS = (d.questions || []).map(row => ({
+          type: String(row.type || "mcq").toLowerCase(),
+          q: row.q,
+          opts: [row.opt1, row.opt2, row.opt3, row.opt4].filter(v => v !== undefined && String(v).trim() !== ""),
+          ans: row.ans
+        }));
+      } catch {}
+
+      answers = Array(QS.length).fill(null);
+      if (!QS.length) {
+        document.getElementById("qBox").textContent = "لا توجد أسئلة مسجلة لهذا الاختبار في تبويب Questions.";
+        return;
+      }
+      render();
+      iv = setInterval(() => {
+        rem--;
+        const m = String(Math.floor(rem / 60)).padStart(2, "0");
+        const s = String(rem % 60).padStart(2, "0");
+        document.getElementById("timer").textContent = `${m}:${s}`;
+        if (rem <= 0) { clearInterval(iv); finish(true); }
+      }, 1000);
+    }
+
+    function render() {
+      const item = QS[cur];
+      const box = document.getElementById("qBox");
+      const opts = item.type === "tf"
+        ? [["true","صح"],["false","خطأ"]].map(([v,l])=>`<label class="opt"><input type="radio" name="q" value="${v}" ${answers[cur]===v?"checked":""}> ${l}</label>`).join("")
+        : item.opts.map((o,i)=>`<label class="opt"><input type="radio" name="q" value="${i+1}" ${answers[cur]===String(i+1)?"checked":""}> ${o}</label>`).join("");
+      box.innerHTML = `<div><strong>سؤال ${cur+1} / ${QS.length}:</strong> ${item.q}</div>${opts}`;
+      box.querySelectorAll("input").forEach(inp => inp.onchange = () => { answers[cur] = inp.value; renderMap(); });
+      renderMap();
+    }
+
+    function renderMap() {
+      document.getElementById("navMap").innerHTML = QS.map((_,i)=>`<button class="nav-btn ${answers[i]!==null?"answered":""} ${i===cur?"current":""}" onclick="cur=${i};render()">${i+1}</button>`).join("");
+    }
+
+    document.getElementById("prevBtn").onclick = () => { if (cur > 0) { cur--; render(); } };
+    document.getElementById("nextBtn").onclick = () => { if (cur < QS.length - 1) { cur++; render(); } };
+
+    async function finish(auto = false) {
+      if (done || !QS.length) return;
+      const name = document.getElementById("studentName").value.trim();
+      if (!name) return alert("اكتب اسم الطالب.");
+      const n = norm(name);
+      if (taken().includes(n)) return alert("تم تسجيل هذا الاسم في هذا الاختبار مسبقاً.");
+
+      let score = 0;
+      QS.forEach((it, i) => {
+        if (answers[i] === null) return;
+        if (it.type === "tf") {
+          if (answers[i] === String(it.ans).toLowerCase()) score++;
+        } else if (answers[i] === String(it.ans).trim()) {
+          score++;
+        }
+      });
+
+      done = true;
+      clearInterval(iv);
+      localStorage.setItem(takenKey(), JSON.stringify([...new Set([...taken(), n])]));
+
+      let msg = "لم يتم الإرسال للشيت.";
+      try {
+        const r = await fetch(GAS_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({ name, normalizedName: n, examId, score, total: QS.length, autoSubmitted: auto })
+        });
+        const d = await r.json();
+        msg = d.duplicate ? "الاسم مكرر في الشيت." : "تم حفظ النتيجة في Google Sheets.";
+      } catch { msg = "تعذر الاتصال بالشيت."; }
+
+      document.getElementById("result").innerHTML = `<div class="card"><strong>النتيجة: ${score} / ${QS.length}</strong> — ${msg}</div>`;
+    }
+
+    document.getElementById("submitBtn").onclick = () => finish(false);
+    loadQuestions();
+  </script>
+</body>
+</html>
