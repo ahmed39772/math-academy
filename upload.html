@@ -32,12 +32,21 @@
     <div id="statusMsg" class="msg"></div>
   </div>
 
+  <iframe name="gasUploadFrame" style="display:none;"></iframe>
+  <form id="hiddenGasForm" method="POST" target="gasUploadFrame" style="display:none;">
+    <input type="hidden" name="payload" id="hiddenPayload" />
+  </form>
+
   <script>
-    const GAS_URL = "https://script.google.com/macros/s/AKfycbw-D0A2C8_kiE3pMG39-42LXfvnOSvfjBZOp8SKpSvYGwBoOQh-cHTgJ0jmCqW8mkQkGQ/exec";
+    const GAS_URL = "https://script.google.com/macros/s/AKfycbw-D0A2C8_kIE3pMG39-42LXfvnOSvfJBZOp8SKpSvYGwBoOQb-cHTgJ0jmCqW8mkQkGQ/exec";
 
     const form = document.getElementById("uploadForm");
+    const hiddenForm = document.getElementById("hiddenGasForm");
+    const hiddenPayload = document.getElementById("hiddenPayload");
     const btn = document.getElementById("submitBtn");
     const msg = document.getElementById("statusMsg");
+
+    hiddenForm.action = GAS_URL;
 
     function showMsg(text, isOk) {
       msg.className = "msg " + (isOk ? "ok" : "err");
@@ -53,6 +62,17 @@
       });
     }
 
+    window.addEventListener("message", (event) => {
+      const data = event.data;
+      if (!data || data.source !== "GAS_UPLOAD") return;
+      btn.disabled = false;
+      if (data.ok && data.url) {
+        showMsg(`تم الرفع بنجاح. انسخ الرابط إلى عمود <b>رابط_الملف</b>:<br><a href="${data.url}" target="_blank" rel="noopener">${data.url}</a>`, true);
+      } else {
+        showMsg(data.error || "تعذر رفع الملف، راجع كلمة السر أو إعدادات Apps Script.", false);
+      }
+    });
+
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
       const key = document.getElementById("uploadKey").value.trim();
@@ -64,29 +84,17 @@
 
       try {
         const base64 = await fileToBase64(file);
-        const res = await fetch(GAS_URL, {
-          method: "POST",
-          redirect: "follow",
-          headers: { "Content-Type": "text/plain;charset=utf-8" },
-          body: JSON.stringify({
-            action: "upload_file",
-            uploadKey: key,
-            fileName: file.name,
-            mimeType: file.type || "application/octet-stream",
-            base64
-          })
+        hiddenPayload.value = JSON.stringify({
+          action: "upload_file",
+          uploadKey: key,
+          fileName: file.name,
+          mimeType: file.type || "application/octet-stream",
+          base64
         });
-        const text = await res.text();
-        const data = JSON.parse(text);
-        if (data && data.ok && data.url) {
-          showMsg(`تم الرفع بنجاح. انسخ الرابط إلى عمود <b>رابط_الملف</b>:<br><a href="${data.url}" target="_blank" rel="noopener">${data.url}</a>`, true);
-        } else {
-          showMsg(data.error || "تعذر رفع الملف، راجع كلمة السر أو إعدادات Apps Script.", false);
-        }
+        hiddenForm.submit();
       } catch (err) {
-        showMsg("حدث خطأ أثناء الاتصال بالخادم: " + err.message, false);
-      } finally {
         btn.disabled = false;
+        showMsg("تعذر قراءة الملف: " + err.message, false);
       }
     });
   </script>
