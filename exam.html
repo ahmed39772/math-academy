@@ -64,14 +64,6 @@
           opts: [row.opt1, row.opt2, row.opt3, row.opt4].filter(v => v !== undefined && String(v).trim() !== ""),
           ans: row.ans
         }));
-      } catch {}
-          type: String(row.type || "mcq").toLowerCase(),
-          q: row.q,
-          opts: [row.opt1, row.opt2, row.opt3, row.opt4].filter(v => v !== undefined && String(v).trim() !== ""),
-          ans: row.ans
-        }));
-      } catch {}
-
       answers = Array(QS.length).fill(null);
       if (!QS.length) {
         document.getElementById("qBox").textContent = "لا توجد أسئلة مسجلة لهذا الاختبار في تبويب Questions.";
