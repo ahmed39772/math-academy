@@ -136,7 +136,17 @@
         init();
       } catch { alert("تعذر التحقق من الكود حالياً."); }
     };
-
+function norm(v) {
+  return String(v ?? "")
+    .replace(/[\u064B-\u065F\u0670\u0640]/g, "")
+    .replace(/[إأآا]/g, "ا")
+    .replace(/ى/g, "ي")
+    .replace(/ة/g, "ه")
+    .replace(/^ال/, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+}
     function renderHierarchy(targetId, mode) {
       const el = document.getElementById(targetId);
       const steps = [path.curriculum, path.lang, path.stage, path.grade].filter(Boolean);
@@ -146,8 +156,8 @@
       else if (!path.stage) html += `<div class="grid-4">${Object.keys(STAGES).map((s,i)=>`<div class="card" data-sym="${SYMS[i%SYMS.length]}" onclick="pick('stage','${s}')"><h3>${s}</h3></div>`).join("")}</div>`;
       else if (!path.grade) html += `<div class="grid-4">${STAGES[path.stage].map((g,i)=>`<div class="card" data-sym="${SYMS[i%SYMS.length]}" onclick="pick('grade','${g}')"><h3>${g}</h3></div>`).join("")}</div>`;
       else {
-        const list = (mode==="exams"?catalog.exams:catalog.lessons).filter(x =>
-          x.curriculum===path.curriculum && x.lang===path.lang && x.stage===path.stage && x.grade===path.grade
+       const list = (mode==="exams"?catalog.exams:catalog.lessons).filter(x =>
+          norm(x.curriculum)===norm(path.curriculum) && norm(x.lang)===norm(path.lang) && norm(x.stage)===norm(path.stage) && norm(x.grade)===norm(path.grade)
         );
         html += `<div class="grid-2">${list.length ? list.map((it,i)=>{
           const locked = !!it.locked;
