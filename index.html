@@ -5,26 +5,45 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>أكاديمية الرياضيات — MR /Ahmed Hamada</title>
   <style>
-    :root { --bg:#f3f6fa; --card:#fff; --primary:#13294b; --accent:#0f766e; --muted:#64748b; --border:#dbe3ee; }
+    :root { --bg:#f3f6fa; --card:#fff; --primary:#13294b; --accent:#0f766e; --wa:#16a34a; --lock:#b45309; --muted:#64748b; --border:#dbe3ee; }
     * { box-sizing:border-box; }
-    body { margin:0; font-family:"Segoe UI",Tahoma,Arial,sans-serif; background:var(--bg); color:#0f172a; }
-    header { background:var(--primary); color:#fff; padding:16px 24px; display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px; }
+    body {
+      margin:0; font-family:"Segoe UI",Tahoma,Arial,sans-serif; background-color:var(--bg);
+      background-image:radial-gradient(circle at 12% 18%, rgba(19,41,75,.04) 0, transparent 35%),radial-gradient(circle at 88% 82%, rgba(15,118,110,.05) 0, transparent 38%);
+      color:#0f172a; position:relative; overflow-x:hidden;
+    }
+    .math-bg { position:fixed; inset:0; pointer-events:none; z-index:0; overflow:hidden; color:rgba(19,41,75,.055); font-weight:700; user-select:none; }
+    .math-bg span { position:absolute; font-size:clamp(26px,4vw,54px); }
+    .math-bg .s1 { top:12%; right:6%; transform:rotate(-12deg); }
+    .math-bg .s2 { top:26%; left:8%; transform:rotate(14deg); }
+    .math-bg .s3 { top:58%; right:4%; transform:rotate(8deg); }
+    .math-bg .s4 { top:74%; left:14%; transform:rotate(-15deg); }
+    .math-bg .s5 { bottom:10%; right:24%; transform:rotate(10deg); }
+    header { position:relative; z-index:2; background:var(--primary); color:#fff; padding:16px 24px; display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px; }
+    .brand-mark { display:inline-flex; align-items:center; justify-content:center; width:34px; height:34px; border-radius:10px; background:rgba(255,255,255,.14); margin-left:8px; font-weight:800; font-size:18px; }
+    .header-right { display:flex; flex-wrap:wrap; align-items:center; gap:10px; }
     .tabs { display:flex; flex-wrap:wrap; gap:8px; }
     .tabs button { background:rgba(255,255,255,.12); color:#fff; border:0; padding:9px 14px; border-radius:8px; cursor:pointer; font-weight:600; }
     .tabs button.active { background:var(--accent); }
-    .wrap { max-width:1080px; margin:24px auto 96px; padding:0 16px; }
+    .wa-top { display:inline-flex; align-items:center; gap:6px; text-decoration:none; background:var(--wa); color:#fff; padding:8px 13px; border-radius:9px; font-weight:700; font-size:13px; }
+    .vip-btn { background:#f59e0b; color:#111827; border:0; padding:8px 12px; border-radius:9px; font-weight:700; font-size:13px; cursor:pointer; }
+    .wrap { position:relative; z-index:2; max-width:1080px; margin:24px auto 110px; padding:0 16px; }
     .grid-4 { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:14px; }
     .grid-2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:14px; }
-    .card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:18px; cursor:pointer; transition:.15s; }
+    .card { position:relative; background:var(--card); border:1px solid var(--border); border-radius:14px; padding:18px; cursor:pointer; transition:.15s; overflow:hidden; }
+    .card::after { content:attr(data-sym); position:absolute; left:12px; bottom:6px; font-size:34px; font-weight:800; color:rgba(15,118,110,.08); pointer-events:none; }
     .card:hover { border-color:var(--accent); transform:translateY(-2px); }
-    .actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
+    .badge-priv { display:inline-block; background:#fef3c7; color:var(--lock); font-size:12px; font-weight:700; padding:3px 9px; border-radius:999px; margin-bottom:8px; }
+    .actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; position:relative; z-index:1; }
     .crumb { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:16px; font-size:14px; color:var(--muted); }
     .btn { display:inline-block; text-decoration:none; background:var(--accent); color:#fff; border:0; padding:9px 14px; border-radius:9px; cursor:pointer; font-weight:700; font-size:14px; }
     .btn.secondary { background:#334155; }
     .btn.file { background:#1d4ed8; }
-    input { width:100%; padding:10px 12px; border:1px solid var(--border); border-radius:9px; margin-top:6px; margin-bottom:12px; font-family:inherit; }
-    .ai-fab { position:fixed; bottom:20px; left:20px; background:var(--primary); color:#fff; border:0; border-radius:999px; padding:13px 18px; font-weight:700; cursor:pointer; z-index:60; }
-    .ai-panel { position:fixed; bottom:78px; left:20px; width:min(350px,calc(100vw - 32px)); background:#fff; border:1px solid var(--border); border-radius:16px; display:none; flex-direction:column; overflow:hidden; z-index:60; box-shadow:0 12px 32px rgba(0,0,0,.18); }
+    .btn.lock { background:var(--lock); }
+    .float-actions { position:fixed; bottom:20px; left:20px; display:flex; flex-direction:column; gap:10px; z-index:60; }
+    .wa-fab { display:inline-flex; align-items:center; justify-content:center; text-decoration:none; background:var(--wa); color:#fff; border-radius:999px; padding:11px 16px; font-weight:700; box-shadow:0 10px 24px rgba(22,163,74,.28); }
+    .ai-fab { background:var(--primary); color:#fff; border:0; border-radius:999px; padding:13px 18px; font-weight:700; cursor:pointer; box-shadow:0 10px 24px rgba(19,41,75,.28); }
+    .ai-panel { position:fixed; bottom:136px; left:20px; width:min(350px,calc(100vw - 32px)); background:#fff; border:1px solid var(--border); border-radius:16px; display:none; flex-direction:column; overflow:hidden; z-index:60; box-shadow:0 12px 32px rgba(0,0,0,.18); }
     .ai-panel.open { display:flex; }
     .ai-head { background:var(--primary); color:#fff; padding:12px 16px; font-weight:700; }
     .ai-msgs { padding:12px; height:240px; overflow-y:auto; display:flex; flex-direction:column; gap:8px; font-size:14px; }
@@ -32,30 +51,40 @@
     .msg.bot { background:#f1f5f9; align-self:flex-start; }
     .msg.user { background:#ccfbf1; align-self:flex-end; }
     .ai-foot { display:flex; gap:6px; padding:8px; border-top:1px solid var(--border); }
-    .ai-foot input { margin:0; }
+    .ai-foot input { margin:0; flex:1; padding:9px 11px; border:1px solid var(--border); border-radius:9px; }
   </style>
 </head>
 <body>
+  <div class="math-bg" aria-hidden="true">
+    <span class="s1">∑</span><span class="s2">π</span><span class="s3">∫</span><span class="s4">√x</span><span class="s5">Δ</span>
+  </div>
+
   <header>
-    <div><strong>أكاديمية الرياضيات</strong> — MR /Ahmed Hamada</div>
-    <nav class="tabs">
-      <button class="active" data-tab="curricula">المناهج</button>
-      <button data-tab="exams">الاختبارات</button>
-      <button data-tab="foundations">التأسيس والشهادات</button>
-    </nav>
+    <div><span class="brand-mark">∑</span><strong>أكاديمية الرياضيات</strong> — MR /Ahmed Hamada</div>
+    <div class="header-right">
+      <nav class="tabs">
+        <button class="active" data-tab="curricula">المناهج</button>
+        <button data-tab="exams">الاختبارات</button>
+      </nav>
+      <button class="vip-btn" id="vipBtn">دخول الطلاب (كود)</button>
+      <a class="wa-top" href="https://wa.me/201555861167" target="_blank" rel="noopener">واتساب: 01555861167</a>
+    </div>
   </header>
 
   <main class="wrap">
     <div id="view-curricula"></div>
     <div id="view-exams" style="display:none;"></div>
-    <div id="view-foundations" style="display:none;"></div>
   </main>
 
-  <button class="ai-fab" id="aiToggle">المساعد الإشرافي</button>
+  <div class="float-actions">
+    <a class="wa-fab" href="https://wa.me/201555861167" target="_blank" rel="noopener">تواصل واتساب</a>
+    <button class="ai-fab" id="aiToggle">المساعد الإشرافي</button>
+  </div>
+
   <aside class="ai-panel" id="aiPanel">
     <div class="ai-head">إشراف ومساعد رياضيات</div>
     <div class="ai-msgs" id="aiMsgs">
-      <div class="msg bot">أهلاً بك. أساعدك في اختيار المنهج أو الاختبار أو الشهادة دون حل الاختبارات الجارية.</div>
+      <div class="msg bot">أهلاً بك. أساعدك في اختيار المنهج أو الاختبار دون حل الاختبارات الجارية.</div>
     </div>
     <form class="ai-foot" id="aiForm">
       <input id="aiInput" placeholder="اكتب سؤالك..." required />
@@ -72,46 +101,70 @@
       "إعدادي": ["الصف الأول الإعدادي","الصف الثاني الإعدادي","الصف الثالث الإعدادي"],
       "ثانوي": ["الصف الأول الثانوي","الصف الثاني الثانوي","الصف الثالث الثانوي"]
     };
-    const FOUNDATIONS = [
-      { level:"المستوى الأول", track:"رياضيات", desc:"العمليات الأربع والكسور الأساسية (قابل للتعديل)" },
-      { level:"المستوى الأول", track:"Math", desc:"Core Arithmetic & Number Sense (Editable)" }
-    ];
+    const SYMS = ["π", "∑", "√", "Δ", "∞", "θ", "∫", "≈"];
 
-    let catalog = { lessons:[], exams:[] };
+    let catalog = { lessons:[], exams:[], unlocked:false };
     let path = { curriculum:null, lang:null, stage:null, grade:null };
+    const getCode = () => localStorage.getItem("vip_code") || "";
 
     async function init() {
       if (GAS_URL && !GAS_URL.startsWith("PUT_")) {
         try {
-          const r = await fetch(`${GAS_URL}?action=catalog&t=${Date.now()}`);
+          const code = encodeURIComponent(getCode());
+          const r = await fetch(`${GAS_URL}?action=catalog&code=${code}&t=${Date.now()}`);
           const d = await r.json();
-          if (d.ok) catalog = { lessons: d.lessons || [], exams: d.exams || [] };
+          if (d.ok) catalog = { lessons: d.lessons || [], exams: d.exams || [], unlocked: !!d.unlocked };
         } catch {}
       }
+      document.getElementById("vipBtn").textContent = catalog.unlocked ? "مفعّل (تغيير الكود)" : "دخول الطلاب (كود)";
       renderAll();
     }
+
+    document.getElementById("vipBtn").onclick = async () => {
+      const code = prompt("أدخل كود الطالب الخاص (أو اتركه فارغاً للخروج):", getCode());
+      if (code === null) return;
+      const clean = code.trim();
+      if (!clean) { localStorage.removeItem("vip_code"); return init(); }
+      try {
+        const r = await fetch(GAS_URL, {
+          method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"},
+          body:JSON.stringify({ action:"verify_code", code:clean })
+        });
+        const d = await r.json();
+        if (!d.ok) return alert("الكود غير صحيح أو غير مفعّل.");
+        localStorage.setItem("vip_code", clean);
+        init();
+      } catch { alert("تعذر التحقق من الكود حالياً."); }
+    };
 
     function renderHierarchy(targetId, mode) {
       const el = document.getElementById(targetId);
       const steps = [path.curriculum, path.lang, path.stage, path.grade].filter(Boolean);
       let html = `<div class="crumb">المسار: ${steps.length ? steps.join(" ← ") : "اختر المنهج"} ${steps.length ? `<button class="btn secondary" style="padding:4px 10px;font-size:12px" onclick="resetPath()">رجوع</button>` : ""}</div>`;
-      if (!path.curriculum) html += `<div class="grid-4">${CURRICULA.map(c=>`<div class="card" onclick="pick('curriculum','${c}')"><h3>${c}</h3></div>`).join("")}</div>`;
-      else if (!path.lang) html += `<div class="grid-2">${LANGS.map(l=>`<div class="card" onclick="pick('lang','${l}')"><h3>${l}</h3></div>`).join("")}</div>`;
-      else if (!path.stage) html += `<div class="grid-4">${Object.keys(STAGES).map(s=>`<div class="card" onclick="pick('stage','${s}')"><h3>${s}</h3></div>`).join("")}</div>`;
-      else if (!path.grade) html += `<div class="grid-4">${STAGES[path.stage].map(g=>`<div class="card" onclick="pick('grade','${g}')"><h3>${g}</h3></div>`).join("")}</div>`;
+      if (!path.curriculum) html += `<div class="grid-4">${CURRICULA.map((c,i)=>`<div class="card" data-sym="${SYMS[i%SYMS.length]}" onclick="pick('curriculum','${c}')"><h3>${c}</h3></div>`).join("")}</div>`;
+      else if (!path.lang) html += `<div class="grid-2">${LANGS.map((l,i)=>`<div class="card" data-sym="${SYMS[i%SYMS.length]}" onclick="pick('lang','${l}')"><h3>${l}</h3></div>`).join("")}</div>`;
+      else if (!path.stage) html += `<div class="grid-4">${Object.keys(STAGES).map((s,i)=>`<div class="card" data-sym="${SYMS[i%SYMS.length]}" onclick="pick('stage','${s}')"><h3>${s}</h3></div>`).join("")}</div>`;
+      else if (!path.grade) html += `<div class="grid-4">${STAGES[path.stage].map((g,i)=>`<div class="card" data-sym="${SYMS[i%SYMS.length]}" onclick="pick('grade','${g}')"><h3>${g}</h3></div>`).join("")}</div>`;
       else {
         const list = (mode==="exams"?catalog.exams:catalog.lessons).filter(x =>
           x.curriculum===path.curriculum && x.lang===path.lang && x.stage===path.stage && x.grade===path.grade
         );
-        html += `<div class="grid-2">${list.length ? list.map(it=>`
-          <div class="card">
+        html += `<div class="grid-2">${list.length ? list.map((it,i)=>{
+          const locked = !!it.locked;
+          const codeParam = encodeURIComponent(getCode());
+          return `
+          <div class="card" data-sym="${SYMS[i%SYMS.length]}">
+            ${String(it.isPrivate||"").toLowerCase()==="yes" ? `<span class="badge-priv">${locked ? "محتوى خاص — يتطلب كود" : "محتوى خاص مفعّل"}</span>` : ""}
             <h4>${it.title}</h4>
             <div class="actions">
-              ${it.videoUrl ? `<a class="btn" href="${it.videoUrl}" target="_blank" rel="noopener">مشاهدة الشرح</a>` : ""}
-              ${it.fileUrl ? `<a class="btn file" href="${it.fileUrl}" target="_blank" rel="noopener">تحميل الملزمة / PDF</a>` : ""}
-              ${it.examId ? `<a class="btn" href="exam.html?id=${encodeURIComponent(it.examId)}&duration=${encodeURIComponent(it.duration||40)}">بدء الاختبار</a>` : ""}
+              ${locked ? `<button class="btn lock" onclick="document.getElementById('vipBtn').click()">إدخال كود الدخول</button>` : `
+                ${it.videoUrl ? `<a class="btn" href="${it.videoUrl}" target="_blank" rel="noopener">مشاهدة الشرح</a>` : ""}
+                ${it.fileUrl ? `<a class="btn file" href="${it.fileUrl}" target="_blank" rel="noopener">تحميل الملزمة / PDF</a>` : ""}
+                ${it.examId ? `<a class="btn" href="exam.html?id=${encodeURIComponent(it.examId)}&duration=${encodeURIComponent(it.duration||40)}&code=${codeParam}">بدء الاختبار</a>` : ""}
+              `}
             </div>
-          </div>`).join("") : `<div class="card">لا يوجد محتوى مضاف لهذا الصف في Google Sheets بعد.</div>`}</div>`;
+          </div>`;
+        }).join("") : `<div class="card" data-sym="∅">لا يوجد محتوى مضاف لهذا الصف في Google Sheets بعد.</div>`}</div>`;
       }
       el.innerHTML = html;
     }
@@ -119,41 +172,15 @@
     window.pick = (k,v) => { path[k]=v; renderAll(); };
     window.resetPath = () => { path={curriculum:null,lang:null,stage:null,grade:null}; renderAll(); };
 
-    function renderFoundations() {
-      document.getElementById("view-foundations").innerHTML = `
-        <h2>كورسات التأسيس والشهادات</h2>
-        <div class="grid-2">${FOUNDATIONS.map((f,i)=>`
-          <div class="card"><h3>${f.level} — ${f.track}</h3><p>${f.desc}</p>
-            <input id="cert_${i}" placeholder="اسم الطالب" />
-            <button class="btn" onclick="issueCert(${i})">إصدار شهادة</button>
-          </div>`).join("")}</div>
-        <div id="certPreview" style="margin-top:20px;"></div>`;
-    }
-
-    window.issueCert = (i) => {
-      const f = FOUNDATIONS[i];
-      const name = (document.getElementById("cert_"+i)?.value||"").trim();
-      if (!name) return alert("اكتب اسم الطالب أولاً.");
-      document.getElementById("certPreview").innerHTML = `
-        <div class="card" style="border:3px double var(--primary);text-align:center;padding:32px;">
-          <p style="color:var(--muted);margin:0;">شهادة إتمام مستوى</p>
-          <h2 style="color:var(--primary);">${name}</h2>
-          <p>أتم بنجاح <strong>${f.level}</strong> في مسار <strong>${f.track}</strong></p>
-          <p style="font-size:13px;color:var(--muted);">${new Date().toLocaleDateString("ar-EG")} • MR /Ahmed Hamada</p>
-          <button class="btn" onclick="window.print()">طباعة / PDF</button>
-        </div>`;
-    };
-
     function renderAll() {
       renderHierarchy("view-curricula","lessons");
       renderHierarchy("view-exams","exams");
-      renderFoundations();
     }
 
     document.querySelectorAll(".tabs button").forEach(btn => btn.addEventListener("click", () => {
       const tab = btn.dataset.tab;
       document.querySelectorAll(".tabs button").forEach(b=>b.classList.toggle("active",b===btn));
-      ["curricula","exams","foundations"].forEach(t=>document.getElementById("view-"+t).style.display=t===tab?"block":"none");
+      ["curricula","exams"].forEach(t=>document.getElementById("view-"+t).style.display=t===tab?"block":"none");
     }));
 
     const aiPanel = document.getElementById("aiPanel"), aiMsgs = document.getElementById("aiMsgs");
