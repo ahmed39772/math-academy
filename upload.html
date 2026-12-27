@@ -1,1 +1,91 @@
-const GAS_URL = "https://script.google.com/macros/s/AKfycbw-D0A2C8_kiE3pMG39-42LXfvnOSvfjBZOp8SKpSvYGwBoOQh-cHTgJ0jmCqW8mkQkGQ/exec";
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>رفع ملفات الدروس — MR /Ahmed Hamada</title>
+  <style>
+    body { font-family: system-ui, Tahoma, Arial, sans-serif; background: #f1f5f9; color: #0f172a; margin: 0; padding: 24px; }
+    .box { max-width: 540px; margin: 32px auto; background: #fff; padding: 24px; border-radius: 14px; box-shadow: 0 8px 24px rgba(0,0,0,.08); }
+    h1 { font-size: 20px; margin: 0 0 16px; }
+    label { display: block; font-size: 14px; font-weight: 600; margin: 14px 0 6px; }
+    input[type="password"], input[type="file"] { width: 100%; box-sizing: border-box; padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; }
+    button { margin-top: 18px; width: 100%; padding: 12px; border: 0; border-radius: 8px; background: #13294b; color: #fff; font-size: 15px; font-weight: 700; cursor: pointer; }
+    button:disabled { opacity: .6; cursor: not-allowed; }
+    .msg { margin-top: 14px; padding: 12px; border-radius: 8px; font-size: 14px; word-break: break-all; display: none; }
+    .ok { display: block; background: #dcfce7; color: #166534; }
+    .err { display: block; background: #fee2e2; color: #991b1b; }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <h1>رفع ملفات الدروس (PDF / صور)</h1>
+    <form id="uploadForm">
+      <label for="uploadKey">كلمة سر الرفع (UPLOAD_KEY)</label>
+      <input id="uploadKey" type="password" required placeholder="أدخل كلمة السر" />
+
+      <label for="fileInput">اختر الملف</label>
+      <input id="fileInput" type="file" required />
+
+      <button id="submitBtn" type="submit">رفع وإنشاء رابط</button>
+    </form>
+    <div id="statusMsg" class="msg"></div>
+  </div>
+
+  <script>
+    const GAS_URL = "https://script.google.com/macros/s/AKfycbw-D0A2C8_kIE3pMG39-42LXfvnOSvfJBZOp8SKpSvYGwBoOQb-cHTgJ0jmCqW8mkQkGQ/exec";
+
+    const form = document.getElementById("uploadForm");
+    const btn = document.getElementById("submitBtn");
+    const msg = document.getElementById("statusMsg");
+
+    function showMsg(text, isOk) {
+      msg.className = "msg " + (isOk ? "ok" : "err");
+      msg.innerHTML = text;
+    }
+
+    function fileToBase64(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result).split(",")[1] || "");
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const key = document.getElementById("uploadKey").value.trim();
+      const file = document.getElementById("fileInput").files[0];
+      if (!file) return;
+
+      btn.disabled = true;
+      showMsg("جاري رفع الملف...", true);
+
+      try {
+        const base64 = await fileToBase64(file);
+        const res = await fetch(GAS_URL, {
+          method: "POST",
+          body: JSON.stringify({
+            action: "upload_file",
+            uploadKey: key,
+            fileName: file.name,
+            mimeType: file.type || "application/octet-stream",
+            base64
+          })
+        });
+        const data = await res.json();
+        if (data && data.ok && data.url) {
+          showMsg(`تم الرفع بنجاح. انسخ الرابط إلى عمود <b>رابط_الملف</b>:<br><a href="${data.url}" target="_blank" rel="noopener">${data.url}</a>`, true);
+        } else {
+          showMsg(data.error || "تعذر رفع الملف، راجع كلمة السر أو إعدادات Apps Script.", false);
+        }
+      } catch (err) {
+        showMsg("حدث خطأ أثناء الاتصال بالخادم: " + err.message, false);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
