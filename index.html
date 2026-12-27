@@ -157,7 +157,10 @@ function norm(v) {
       else if (!path.grade) html += `<div class="grid-4">${STAGES[path.stage].map((g,i)=>`<div class="card" data-sym="${SYMS[i%SYMS.length]}" onclick="pick('grade','${g}')"><h3>${g}</h3></div>`).join("")}</div>`;
       else {
        const list = (mode==="exams"?catalog.exams:catalog.lessons).filter(x =>
-          norm(x.curriculum)===norm(path.curriculum) && norm(x.lang)===norm(path.lang) && norm(x.stage)===norm(path.stage) && norm(x.grade)===norm(path.grade)
+          (norm(x.curriculum).includes(norm(path.curriculum)) || norm(path.curriculum).includes(norm(x.curriculum))) &&
+          norm(x.lang)===norm(path.lang) &&
+          norm(x.stage)===norm(path.stage) &&
+          norm(x.grade)===norm(path.grade)
         );
         html += `<div class="grid-2">${list.length ? list.map((it,i)=>{
           const locked = !!it.locked;
