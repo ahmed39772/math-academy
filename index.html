@@ -116,11 +116,6 @@
           if (d.ok) catalog = { lessons: d.lessons || [], exams: d.exams || [], unlocked: !!d.unlocked };
         } catch {}
       }
-      document.getElementById("vipBtn").textContent = catalog.unlocked ? "مفعّل (تغيير الكود)" : "دخول الطلاب (كود)";
-      renderAll();
-    }
-
-    document.getElementById("vipBtn").onclick = async () => {
       const code = prompt("أدخل كود الطالب الخاص (أو اتركه فارغاً للخروج):", getCode());
       if (code === null) return;
       const clean = code.trim();
