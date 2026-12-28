@@ -18,7 +18,7 @@
     .q-layout { display:flex; gap:18px; align-items:flex-start; }
     .q-main { flex:1; min-width:0; }
     .q-title { font-size:18px; font-weight:700; line-height:1.7; margin-bottom:14px; color:#0f172a; }
-    .q-title .q-num { color:#0f766e; margin-left:6px; }
+    .q-title .q-num { color:#0f766e; margin-inline-end:6px; }
     .q-img-wrap { width:260px; flex-shrink:0; border:1px solid #e2e8f0; border-radius:12px; padding:8px; background:#f8fafc; text-align:center; }
     .q-img-wrap img { width:100%; max-height:240px; object-fit:contain; border-radius:8px; display:block; }
 
@@ -30,7 +30,7 @@
     .opt input[type="radio"] { width:18px; height:18px; margin:0; accent-color:#0f766e; flex-shrink:0; cursor:pointer; }
     .opt-badge { width:28px; height:28px; border-radius:8px; background:#eef2ff; color:#13294b; font-weight:700; font-size:14px; display:grid; place-items:center; flex-shrink:0; }
     .opt.selected .opt-badge { background:#0f766e; color:#fff; }
-    .opt-text { flex:1; font-size:16px; line-height:1.5; text-align:right; }
+    .opt-text { flex:1; font-size:16px; line-height:1.5; }
 
     .btn { background:#0f766e; color:#fff; border:0; padding:11px 18px; border-radius:9px; cursor:pointer; font-weight:700; font-size:15px; }
     .btn.sec { background:#475569; }
@@ -78,7 +78,20 @@
     let rem = (Number(params.get("duration")) || 40) * 60;
     let QS = [], answers = [], cur = 0, done = false, iv = null;
 
-    const toAr = (v) => String(v ?? "").replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[d]);
+    const hasArabic = (s) => /[\u0600-\u06FF]/.test(String(s || ""));
+    const hasLatin = (s) => /[A-Za-z]/.test(String(s || ""));
+    const toEnDigits = (v) => String(v ?? "").replace(/[٠-٩]/g, (d) => "0123456789"["٠١٢٣٤٥٦٧٨٩".indexOf(d)]);
+    const toArDigits = (v) => String(v ?? "").replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[d]);
+    const fmtText = (val, isEn) => isEn ? toEnDigits(val) : toArDigits(val);
+
+    function isEnglishQuestion(item) {
+      const lang = String(item.lang || "").trim().toLowerCase();
+      if (lang === "en" || lang === "english") return true;
+      if (lang === "ar" || lang === "arabic") return false;
+      const sample = [item.q, ...(item.opts || [])].join(" ");
+      return hasLatin(sample) && !hasArabic(sample);
+    }
+
     const norm = (v) => String(v ?? "").trim().toLowerCase().replace(/[أإآ]/g,"ا").replace(/ة/g,"ه").replace(/ى/g,"ي").replace(/\s+/g," ");
     const takenKey = () => `taken_${examId}`;
     const taken = () => { try { return JSON.parse(localStorage.getItem(takenKey()) || "[]"); } catch { return []; } };
@@ -108,6 +121,7 @@
         const rows = d.questions || [];
         QS = rows.map(row => ({
           type: row.type || "mcq",
+          lang: String(row.lang || row["اللغة"] || "").trim(),
           q: row.q || row.question || "",
           imageUrl: String(row.imageUrl || row.img || row["رابط_الصورة"] || "").trim(),
           opts: row.opts || [row.opt1, row.opt2, row.opt3, row.opt4].filter(v => v !== undefined && String(v).trim() !== ""),
@@ -128,25 +142,30 @@
         rem--;
         const m = String(Math.floor(rem / 60)).padStart(2, "0");
         const s = String(rem % 60).padStart(2, "0");
-        document.getElementById("timer").textContent = toAr(`${m}:${s}`);
+        document.getElementById("timer").textContent = toArDigits(`${m}:${s}`);
         if (rem <= 0) { clearInterval(iv); finish(true); }
       }, 1000);
     }
 
     function render() {
       const item = QS[cur];
+      const isEn = isEnglishQuestion(item);
+      const dir = isEn ? "ltr" : "rtl";
       const box = document.getElementById("qBox");
+
       const list = item.type === "tf"
-        ? [{ v: "true", l: "صح" }, { v: "false", l: "خطأ" }]
-        : item.opts.map((o, i) => ({ v: String(i + 1), l: toAr(o) }));
+        ? (isEn
+            ? [{ v: "true", l: "True" }, { v: "false", l: "False" }]
+            : [{ v: "true", l: "صح" }, { v: "false", l: "خطأ" }])
+        : item.opts.map((o, i) => ({ v: String(i + 1), l: fmtText(o, isEn) }));
 
       const optsHtml = list.map((it, i) => {
         const isSel = answers[cur] === it.v;
         return `
-          <label class="opt ${isSel ? "selected" : ""}">
+          <label class="opt ${isSel ? "selected" : ""}" dir="${dir}">
             <input type="radio" name="q" value="${it.v}" ${isSel ? "checked" : ""}>
-            <span class="opt-badge">${toAr(i + 1)}</span>
-            <span class="opt-text"><bdi>${it.l}</bdi></span>
+            <span class="opt-badge">${fmtText(i + 1, isEn)}</span>
+            <span class="opt-text" style="text-align:${isEn ? "left" : "right"};"><bdi>${it.l}</bdi></span>
           </label>
         `;
       }).join("");
@@ -157,10 +176,10 @@
 
       box.innerHTML = `
         <div class="q-layout">
-          <div class="q-main">
-            <div class="q-title">
-              <span class="q-num">سؤال ${toAr(cur + 1)} / ${toAr(QS.length)}:</span>
-              <bdi>${toAr(item.q)}</bdi>
+          <div class="q-main" dir="${dir}">
+            <div class="q-title" style="text-align:${isEn ? "left" : "right"};">
+              <span class="q-num">${isEn ? `Q ${cur + 1} / ${QS.length}:` : `سؤال ${toArDigits(cur + 1)} / ${toArDigits(QS.length)}:`}</span>
+              <bdi>${fmtText(item.q, isEn)}</bdi>
             </div>
             <div class="opts-list">${optsHtml}</div>
           </div>
@@ -181,7 +200,7 @@
 
     function renderMap() {
       document.getElementById("navMap").innerHTML = QS.map((_, i) =>
-        `<button class="nav-btn ${answers[i] !== null ? "answered" : ""} ${i === cur ? "current" : ""}" onclick="cur=${i};render()">${toAr(i + 1)}</button>`
+        `<button class="nav-btn ${answers[i] !== null ? "answered" : ""} ${i === cur ? "current" : ""}" onclick="cur=${i};render()">${toArDigits(i + 1)}</button>`
       ).join("");
     }
 
@@ -228,7 +247,7 @@
         msg = d.duplicate ? "الاسم مكرر في الشيت." : "تم حفظ النتيجة في Google Sheets.";
       } catch { msg = "تعذر الاتصال بالشيت."; }
 
-      document.getElementById("result").innerHTML = `<div class="card"><strong>النتيجة: ${toAr(score)} / ${toAr(QS.length)}</strong> — ${msg}</div>`;
+      document.getElementById("result").innerHTML = `<div class="card"><strong>النتيجة: ${toArDigits(score)} / ${toArDigits(QS.length)}</strong> — ${msg}</div>`;
     }
 
     document.getElementById("submitBtn").onclick = () => finish(false);
