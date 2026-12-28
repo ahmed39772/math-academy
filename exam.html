@@ -6,27 +6,50 @@
   <title>اختبار الرياضيات التفاعلي</title>
   <style>
     body { margin:0; font-family:"Segoe UI",Tahoma,Arial,sans-serif; background:#f4f6f9; color:#1f2937; }
-    .top { position:sticky; top:0; background:#13294b; color:#fff; padding:14px 20px; display:flex; justify-content:space-between; align-items:center; }
+    .top { position:sticky; top:0; z-index:10; background:#13294b; color:#fff; padding:14px 20px; display:flex; justify-content:space-between; align-items:center; box-shadow:0 2px 8px rgba(0,0,0,.1); }
     .wrap { max-width:920px; margin:20px auto 60px; padding:0 16px; }
     .card { background:#fff; border:1px solid #dce3ec; border-radius:14px; padding:20px; margin-bottom:14px; }
     .map { display:grid; grid-template-columns:repeat(auto-fill,minmax(38px,1fr)); gap:6px; margin-top:10px; }
-    .nav-btn { padding:8px 0; border:1px solid #cbd5e1; background:#fff; border-radius:8px; cursor:pointer; font-weight:700; }
-    .nav-btn.answered { background:#ccfbf1; border-color:#0f766e; }
-    .nav-btn.current { outline:2px solid #13294b; }
-    .opt { display:block; border:1px solid #dce3ec; border-radius:10px; padding:12px; margin-top:8px; cursor:pointer; }
-    .btn { background:#0f766e; color:#fff; border:0; padding:11px 18px; border-radius:9px; cursor:pointer; font-weight:700; }
+    .nav-btn { padding:8px 0; border:1px solid #cbd5e1; background:#fff; border-radius:8px; cursor:pointer; font-weight:700; transition:.15s; }
+    .nav-btn.answered { background:#ccfbf1; border-color:#0f766e; color:#0f766e; }
+    .nav-btn.current { outline:2px solid #13294b; background:#e2e8f0; }
+
+    /* تنسيق السؤال والصورة جنبه */
+    .q-layout { display:flex; gap:18px; align-items:flex-start; }
+    .q-main { flex:1; min-width:0; }
+    .q-title { font-size:18px; font-weight:700; line-height:1.7; margin-bottom:14px; color:#0f172a; }
+    .q-title .q-num { color:#0f766e; margin-left:6px; }
+    .q-img-wrap { width:260px; flex-shrink:0; border:1px solid #e2e8f0; border-radius:12px; padding:8px; background:#f8fafc; text-align:center; }
+    .q-img-wrap img { width:100%; max-height:240px; object-fit:contain; border-radius:8px; display:block; }
+
+    /* تنسيق الاختيارات */
+    .opts-list { display:flex; flex-direction:column; gap:10px; }
+    .opt { display:flex; align-items:center; gap:12px; border:1px solid #cbd5e1; border-radius:12px; padding:12px 14px; cursor:pointer; background:#fff; transition:.15s; }
+    .opt:hover { border-color:#0f766e; background:#f8fafc; }
+    .opt.selected { border-color:#0f766e; background:#f0fdfa; }
+    .opt input[type="radio"] { width:18px; height:18px; margin:0; accent-color:#0f766e; flex-shrink:0; cursor:pointer; }
+    .opt-badge { width:28px; height:28px; border-radius:8px; background:#eef2ff; color:#13294b; font-weight:700; font-size:14px; display:grid; place-items:center; flex-shrink:0; }
+    .opt.selected .opt-badge { background:#0f766e; color:#fff; }
+    .opt-text { flex:1; font-size:16px; line-height:1.5; text-align:right; }
+
+    .btn { background:#0f766e; color:#fff; border:0; padding:11px 18px; border-radius:9px; cursor:pointer; font-weight:700; font-size:15px; }
     .btn.sec { background:#475569; }
-    input { width:100%; padding:10px 12px; border:1px solid #cbd5e1; border-radius:9px; margin-bottom:10px; box-sizing:border-box; }
+    input[type="text"], #studentName, #examCode { width:100%; padding:10px 12px; border:1px solid #cbd5e1; border-radius:9px; margin-bottom:10px; box-sizing:border-box; font-size:15px; }
     .code-wrap { display:none; margin-bottom:12px; padding:12px; border-radius:10px; background:#fffbeb; border:1px solid #fde68a; }
     .code-row { display:flex; gap:8px; align-items:center; }
     .code-row input { margin-bottom:0; }
     .code-msg { color:#92400e; font-size:13px; font-weight:600; margin-bottom:8px; }
+
+    @media (max-width: 720px) {
+      .q-layout { flex-direction:column; }
+      .q-img-wrap { width:100%; box-sizing:border-box; }
+    }
   </style>
 </head>
 <body>
   <div class="top">
     <strong id="examTitle">اختبار الرياضيات</strong>
-    <span id="timer">40:00</span>
+    <span id="timer">٤٠:٠٠</span>
   </div>
   <div class="wrap">
     <div class="card">
@@ -55,6 +78,7 @@
     let rem = (Number(params.get("duration")) || 40) * 60;
     let QS = [], answers = [], cur = 0, done = false, iv = null;
 
+    const toAr = (v) => String(v ?? "").replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[d]);
     const norm = (v) => String(v ?? "").trim().toLowerCase().replace(/[أإآ]/g,"ا").replace(/ة/g,"ه").replace(/ى/g,"ي").replace(/\s+/g," ");
     const takenKey = () => `taken_${examId}`;
     const taken = () => { try { return JSON.parse(localStorage.getItem(takenKey()) || "[]"); } catch { return []; } };
@@ -85,6 +109,7 @@
         QS = rows.map(row => ({
           type: row.type || "mcq",
           q: row.q || row.question || "",
+          imageUrl: String(row.imageUrl || row.img || row["رابط_الصورة"] || "").trim(),
           opts: row.opts || [row.opt1, row.opt2, row.opt3, row.opt4].filter(v => v !== undefined && String(v).trim() !== ""),
           ans: row.ans ?? row.answer
         }));
@@ -94,7 +119,7 @@
 
       answers = Array(QS.length).fill(null);
       if (!QS.length) {
-        document.getElementById("qBox").textContent = "لا توجد أسئلة مسجلة لهذا الاختبار في تبويب Questions.";
+        document.getElementById("qBox").textContent = "لا توجد أسئلة مسجلة لهذا الاختبار في تبويب الأسئلة.";
         return;
       }
       render();
@@ -103,7 +128,7 @@
         rem--;
         const m = String(Math.floor(rem / 60)).padStart(2, "0");
         const s = String(rem % 60).padStart(2, "0");
-        document.getElementById("timer").textContent = `${m}:${s}`;
+        document.getElementById("timer").textContent = toAr(`${m}:${s}`);
         if (rem <= 0) { clearInterval(iv); finish(true); }
       }, 1000);
     }
@@ -111,16 +136,53 @@
     function render() {
       const item = QS[cur];
       const box = document.getElementById("qBox");
-      const opts = item.type === "tf"
-        ? [["true","صح"],["false","خطأ"]].map(([v,l])=>`<label class="opt"><input type="radio" name="q" value="${v}" ${answers[cur]===v?"checked":""}> ${l}</label>`).join("")
-        : item.opts.map((o,i)=>`<label class="opt"><input type="radio" name="q" value="${i+1}" ${answers[cur]===String(i+1)?"checked":""}> ${o}</label>`).join("");
-      box.innerHTML = `<div><strong>سؤال ${cur+1} / ${QS.length}:</strong> ${item.q}</div>${opts}`;
-      box.querySelectorAll("input").forEach(inp => inp.onchange = () => { answers[cur] = inp.value; renderMap(); });
+      const list = item.type === "tf"
+        ? [{ v: "true", l: "صح" }, { v: "false", l: "خطأ" }]
+        : item.opts.map((o, i) => ({ v: String(i + 1), l: toAr(o) }));
+
+      const optsHtml = list.map((it, i) => {
+        const isSel = answers[cur] === it.v;
+        return `
+          <label class="opt ${isSel ? "selected" : ""}">
+            <input type="radio" name="q" value="${it.v}" ${isSel ? "checked" : ""}>
+            <span class="opt-badge">${toAr(i + 1)}</span>
+            <span class="opt-text"><bdi>${it.l}</bdi></span>
+          </label>
+        `;
+      }).join("");
+
+      const imgHtml = item.imageUrl
+        ? `<div class="q-img-wrap"><img src="${item.imageUrl}" alt="صورة السؤال" loading="lazy" onerror="this.parentElement.style.display='none'"></div>`
+        : "";
+
+      box.innerHTML = `
+        <div class="q-layout">
+          <div class="q-main">
+            <div class="q-title">
+              <span class="q-num">سؤال ${toAr(cur + 1)} / ${toAr(QS.length)}:</span>
+              <bdi>${toAr(item.q)}</bdi>
+            </div>
+            <div class="opts-list">${optsHtml}</div>
+          </div>
+          ${imgHtml}
+        </div>
+      `;
+
+      box.querySelectorAll('input[type="radio"]').forEach(inp => {
+        inp.onchange = () => {
+          answers[cur] = inp.value;
+          box.querySelectorAll(".opt").forEach(el => el.classList.remove("selected"));
+          inp.closest(".opt").classList.add("selected");
+          renderMap();
+        };
+      });
       renderMap();
     }
 
     function renderMap() {
-      document.getElementById("navMap").innerHTML = QS.map((_,i)=>`<button class="nav-btn ${answers[i]!==null?"answered":""} ${i===cur?"current":""}" onclick="cur=${i};render()">${i+1}</button>`).join("");
+      document.getElementById("navMap").innerHTML = QS.map((_, i) =>
+        `<button class="nav-btn ${answers[i] !== null ? "answered" : ""} ${i === cur ? "current" : ""}" onclick="cur=${i};render()">${toAr(i + 1)}</button>`
+      ).join("");
     }
 
     document.getElementById("unlockExamBtn").onclick = () => {
@@ -160,13 +222,13 @@
         const r = await fetch(GAS_URL, {
           method: "POST",
           headers: { "Content-Type": "text/plain;charset=utf-8" },
-          body: JSON.stringify({ name, normalizedName: n, examId, score, total: QS.length, autoSubmitted: auto })
+          body: JSON.stringify({ studentName: name, normalizedName: n, examId, score, total: QS.length, autoSubmitted: auto })
         });
         const d = await r.json();
         msg = d.duplicate ? "الاسم مكرر في الشيت." : "تم حفظ النتيجة في Google Sheets.";
       } catch { msg = "تعذر الاتصال بالشيت."; }
 
-      document.getElementById("result").innerHTML = `<div class="card"><strong>النتيجة: ${score} / ${QS.length}</strong> — ${msg}</div>`;
+      document.getElementById("result").innerHTML = `<div class="card"><strong>النتيجة: ${toAr(score)} / ${toAr(QS.length)}</strong> — ${msg}</div>`;
     }
 
     document.getElementById("submitBtn").onclick = () => finish(false);
