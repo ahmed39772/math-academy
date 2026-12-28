@@ -26,7 +26,6 @@
     .tabs button { background:rgba(255,255,255,.12); color:#fff; border:0; padding:9px 14px; border-radius:8px; cursor:pointer; font-weight:600; }
     .tabs button.active { background:var(--accent); }
     .wa-top { display:inline-flex; align-items:center; gap:6px; text-decoration:none; background:var(--wa); color:#fff; padding:8px 13px; border-radius:9px; font-weight:700; font-size:13px; }
-    .vip-btn { background:#f59e0b; color:#111827; border:0; padding:8px 12px; border-radius:9px; font-weight:700; font-size:13px; cursor:pointer; }
     .wrap { position:relative; z-index:2; max-width:1080px; margin:24px auto 110px; padding:0 16px; }
     .grid-4 { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:14px; }
     .grid-2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:14px; }
@@ -35,6 +34,9 @@
     .card:hover { border-color:var(--accent); transform:translateY(-2px); }
     .badge-priv { display:inline-block; background:#fef3c7; color:var(--lock); font-size:12px; font-weight:700; padding:3px 9px; border-radius:999px; margin-bottom:8px; }
     .actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; position:relative; z-index:1; }
+    .code-box { display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; padding-top:12px; border-top:1px dashed var(--border); position:relative; z-index:1; }
+    .code-box input { flex:1; min-width:150px; padding:9px 11px; border:1px solid var(--border); border-radius:9px; font-size:13px; }
+    .code-err { width:100%; color:#b91c1c; font-size:12px; font-weight:600; }
     .crumb { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:16px; font-size:14px; color:var(--muted); }
     .btn { display:inline-block; text-decoration:none; background:var(--accent); color:#fff; border:0; padding:9px 14px; border-radius:9px; cursor:pointer; font-weight:700; font-size:14px; }
     .btn.secondary { background:#334155; }
@@ -104,48 +106,45 @@
 
     let catalog = { lessons:[], exams:[], unlocked:false };
     let path = { curriculum:null, lang:null, stage:null, grade:null };
-    const getCode = () => localStorage.getItem("vip_code") || "";
+    let activeCodeBox = null;
+    let codeErrors = {};
+
+    const codeKey = (id) => `student_code_${id}`;
+    const getCode = (id) => sessionStorage.getItem(codeKey(id)) || sessionStorage.getItem("student_code") || "";
+    const saveCode = (id, code) => {
+      const clean = String(code || "").trim();
+      sessionStorage.setItem("student_code", clean);
+      if (id) sessionStorage.setItem(codeKey(id), clean);
+    };
 
     async function init() {
       if (GAS_URL && !GAS_URL.startsWith("PUT_")) {
         try {
-          const code = encodeURIComponent(getCode());
+          const code = encodeURIComponent(sessionStorage.getItem("student_code") || "");
           const r = await fetch(`${GAS_URL}?action=catalog&code=${code}&t=${Date.now()}`);
           const d = await r.json();
           if (d.ok) catalog = { lessons: d.lessons || [], exams: d.exams || [], unlocked: !!d.unlocked };
         } catch {}
       }
-      document.getElementById("vipBtn").textContent = catalog.unlocked ? "مفعّل (تغيير الكود)" : "دخول الطلاب (كود)";
       renderAll();
     }
 
-    document.getElementById("vipBtn").onclick = async () => {
-      const code = prompt("أدخل كود الطالب الخاص (أو اتركه فارغاً للخروج):", getCode());
-      if (code === null) return;
-      const clean = code.trim();
-      if (!clean) { localStorage.removeItem("vip_code"); return init(); }
-      try {
-        const r = await fetch(GAS_URL, {
-          method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"},
-          body:JSON.stringify({ action:"verify_code", code:clean })
-        });
-        const d = await r.json();
-        if (!d.ok) return alert("الكود غير صحيح أو غير مفعّل.");
-        localStorage.setItem("vip_code", clean);
-        init();
-      } catch { alert("تعذر التحقق من الكود حالياً."); }
-    };
-function norm(v) {
-  return String(v ?? "")
-    .replace(/[\u064B-\u065F\u0670\u0640]/g, "")
-    .replace(/[إأآا]/g, "ا")
-    .replace(/ى/g, "ي")
-    .replace(/ة/g, "ه")
-    .replace(/^ال/, "")
-    .replace(/\s+/g, " ")
-    .trim()
-    .toLowerCase();
-}
+    function norm(v) {
+      return String(v ?? "")
+        .replace(/[\u064B-\u065F\u0670\u0640]/g, "")
+        .replace(/[إأآا]/g, "ا")
+        .replace(/ى/g, "ي")
+        .replace(/ة/g, "ه")
+        .replace(/^ال/, "")
+        .replace(/\s+/g, " ")
+        .trim()
+        .toLowerCase();
+    }
+
+    function esc(s) {
+      return String(s ?? "").replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
+    }
+
     function renderHierarchy(targetId, mode) {
       const el = document.getElementById(targetId);
       const steps = [path.curriculum, path.lang, path.stage, path.grade].filter(Boolean);
@@ -155,34 +154,82 @@ function norm(v) {
       else if (!path.stage) html += `<div class="grid-4">${Object.keys(STAGES).map((s,i)=>`<div class="card" data-sym="${SYMS[i%SYMS.length]}" onclick="pick('stage','${s}')"><h3>${s}</h3></div>`).join("")}</div>`;
       else if (!path.grade) html += `<div class="grid-4">${STAGES[path.stage].map((g,i)=>`<div class="card" data-sym="${SYMS[i%SYMS.length]}" onclick="pick('grade','${g}')"><h3>${g}</h3></div>`).join("")}</div>`;
       else {
-       const list = (mode==="exams"?catalog.exams:catalog.lessons).filter(x =>
+        const list = (mode==="exams"?catalog.exams:catalog.lessons).filter(x =>
           (norm(x.curriculum).includes(norm(path.curriculum)) || norm(path.curriculum).includes(norm(x.curriculum))) &&
           norm(x.lang)===norm(path.lang) &&
           norm(x.stage)===norm(path.stage) &&
           norm(x.grade)===norm(path.grade)
         );
         html += `<div class="grid-2">${list.length ? list.map((it,i)=>{
-          const locked = !!it.locked;
-          const codeParam = encodeURIComponent(getCode());
+          const itemId = String(it.examId || it.id || `${mode}_${i}`);
+          const isPriv = String(it.isPrivate||"").toLowerCase()==="yes" || !!it.locked;
+          const saved = getCode(itemId);
+          const locked = !!it.locked && !saved;
+          const boxKey = `${mode}:${itemId}`;
+          const showBox = activeCodeBox === boxKey;
+          const codeParam = encodeURIComponent(saved);
+          const inputId = `code_${mode}_${i}`;
           return `
           <div class="card" data-sym="${SYMS[i%SYMS.length]}">
-            ${String(it.isPrivate||"").toLowerCase()==="yes" ? `<span class="badge-priv">${locked ? "محتوى خاص — يتطلب كود" : "محتوى خاص مفعّل"}</span>` : ""}
-            <h4>${it.title}</h4>
+            ${isPriv ? `<span class="badge-priv">${locked ? "محتوى خاص — يتطلب كود" : "محتوى خاص"}</span>` : ""}
+            <h4>${esc(it.title)}</h4>
             <div class="actions">
-              ${locked ? `<button class="btn lock" onclick="document.getElementById('vipBtn').click()">إدخال كود الدخول</button>` : `
-                ${it.videoUrl ? `<a class="btn" href="${it.videoUrl}" target="_blank" rel="noopener">مشاهدة الشرح</a>` : ""}
-                ${it.fileUrl ? `<a class="btn file" href="${it.fileUrl}" target="_blank" rel="noopener">تحميل الملزمة / PDF</a>` : ""}
-                ${it.examId ? `<a class="btn" href="exam.html?id=${encodeURIComponent(it.examId)}&duration=${encodeURIComponent(it.duration||40)}&code=${codeParam}">بدء الاختبار</a>` : ""}
-              `}
+              ${it.videoUrl ? (locked
+                ? `<button class="btn lock" type="button" onclick="event.stopPropagation();toggleCodeBox('${boxKey}')">كود الشرح</button>`
+                : `<a class="btn" href="${esc(it.videoUrl)}" target="_blank" rel="noopener">مشاهدة الشرح</a>`
+              ) : ""}
+              ${it.fileUrl ? (locked
+                ? `<button class="btn file" type="button" onclick="event.stopPropagation();toggleCodeBox('${boxKey}')">كود الملزمة</button>`
+                : `<a class="btn file" href="${esc(it.fileUrl)}" target="_blank" rel="noopener">تحميل الملزمة / PDF</a>`
+              ) : ""}
+              ${it.examId ? `<a class="btn ${locked ? "lock" : ""}" href="exam.html?id=${encodeURIComponent(it.examId)}&duration=${encodeURIComponent(it.duration||40)}${saved ? `&code=${codeParam}` : ""}">${locked ? "دخول الاختبار (بكود)" : "بدء الاختبار"}</a>` : ""}
             </div>
+            ${showBox ? `
+              <div class="code-box" onclick="event.stopPropagation()">
+                <input id="${inputId}" type="text" placeholder="أدخل كود الطالب لهذا الشرح" value="${esc(saved)}" />
+                <button class="btn" type="button" onclick="unlockLesson('${itemId}','${boxKey}','${inputId}')">تأكيد</button>
+                ${codeErrors[boxKey] ? `<div class="code-err">${esc(codeErrors[boxKey])}</div>` : ""}
+              </div>
+            ` : ""}
           </div>`;
         }).join("") : `<div class="card" data-sym="∅">لا يوجد محتوى مضاف لهذا الصف في Google Sheets بعد.</div>`}</div>`;
       }
       el.innerHTML = html;
     }
 
+    window.toggleCodeBox = (boxKey) => {
+      activeCodeBox = activeCodeBox === boxKey ? null : boxKey;
+      renderAll();
+    };
+
+    window.unlockLesson = async (itemId, boxKey, inputId) => {
+      const code = (document.getElementById(inputId)?.value || "").trim();
+      if (!code) {
+        codeErrors[boxKey] = "اكتب كود الطالب أولاً.";
+        return renderAll();
+      }
+      try {
+        const r = await fetch(GAS_URL, {
+          method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"},
+          body:JSON.stringify({ action:"verify_code", code, targetId:itemId })
+        });
+        const d = await r.json();
+        if (!d.ok) {
+          codeErrors[boxKey] = "الكود غير صحيح أو غير مفعّل.";
+          return renderAll();
+        }
+        delete codeErrors[boxKey];
+        saveCode(itemId, code);
+        activeCodeBox = null;
+        await init();
+      } catch {
+        codeErrors[boxKey] = "تعذر التحقق من الكود حالياً.";
+        renderAll();
+      }
+    };
+
     window.pick = (k,v) => { path[k]=v; renderAll(); };
-    window.resetPath = () => { path={curriculum:null,lang:null,stage:null,grade:null}; renderAll(); };
+    window.resetPath = () => { path={curriculum:null,lang:null,stage:null,grade:null}; activeCodeBox=null; renderAll(); };
 
     function renderAll() {
       renderHierarchy("view-curricula","lessons");
