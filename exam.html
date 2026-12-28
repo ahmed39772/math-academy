@@ -17,6 +17,10 @@
     .btn { background:#0f766e; color:#fff; border:0; padding:11px 18px; border-radius:9px; cursor:pointer; font-weight:700; }
     .btn.sec { background:#475569; }
     input { width:100%; padding:10px 12px; border:1px solid #cbd5e1; border-radius:9px; margin-bottom:10px; box-sizing:border-box; }
+    .code-wrap { display:none; margin-bottom:12px; padding:12px; border-radius:10px; background:#fffbeb; border:1px solid #fde68a; }
+    .code-row { display:flex; gap:8px; align-items:center; }
+    .code-row input { margin-bottom:0; }
+    .code-msg { color:#92400e; font-size:13px; font-weight:600; margin-bottom:8px; }
   </style>
 </head>
 <body>
@@ -27,6 +31,13 @@
   <div class="wrap">
     <div class="card">
       <input id="studentName" placeholder="الاسم الثلاثي للطالب (ممنوع التكرار)" required />
+      <div class="code-wrap" id="codeWrap">
+        <div class="code-msg" id="codeMsg">هذا الاختبار خاص — أدخل كود الطالب لفتح الأسئلة.</div>
+        <div class="code-row">
+          <input id="examCode" placeholder="كود الطالب الخاص بالاختبار" autocomplete="off" />
+          <button class="btn" type="button" id="unlockExamBtn">فتح الاختبار</button>
+        </div>
+      </div>
       <div class="map" id="navMap"></div>
     </div>
     <div class="card" id="qBox">جاري تحميل الأسئلة...</div>
@@ -40,19 +51,54 @@
   <script>
     const GAS_URL = "https://script.google.com/macros/s/AKfycbw-D0A2C8_kiE3pMG39-42LXfvnOSvfjBZOp8SKpSvYGwBoOQh-cHTgJ0jmCqW8mkQkGQ/exec";
     const params = new URLSearchParams(location.search);
-@@ -64,76 +64,79 @@
-          opts: [row.opt1, row.opt2, row.opt3, row.opt4].filter(v => v !== undefined && String(v).trim() !== ""),
-          ans: row.ans
+    const examId = (params.get("id") || params.get("examId") || "").trim();
+    let rem = (Number(params.get("duration")) || 40) * 60;
+    let QS = [], answers = [], cur = 0, done = false, iv = null;
+
+    const norm = (v) => String(v ?? "").trim().toLowerCase().replace(/[أإآ]/g,"ا").replace(/ة/g,"ه").replace(/ى/g,"ي").replace(/\s+/g," ");
+    const takenKey = () => `taken_${examId}`;
+    const taken = () => { try { return JSON.parse(localStorage.getItem(takenKey()) || "[]"); } catch { return []; } };
+    const getExamCode = () =>
+      (params.get("code") || sessionStorage.getItem(`student_code_${examId}`) || sessionStorage.getItem("student_code") || "").trim();
+
+    async function loadQuestions(overrideCode) {
+      const code = String(overrideCode ?? getExamCode()).trim();
+      const input = document.getElementById("examCode");
+      if (code && !input.value) input.value = code;
+
+      try {
+        const r = await fetch(`${GAS_URL}?action=questions&examId=${encodeURIComponent(examId)}&code=${encodeURIComponent(code)}&t=${Date.now()}`);
+        const d = await r.json();
+        if (d.title) document.getElementById("examTitle").textContent = d.title;
+
+        if (d.locked) {
+          document.getElementById("codeWrap").style.display = "block";
+          document.getElementById("codeMsg").textContent = code
+            ? "الكود غير صحيح أو غير مفعّل لهذا الاختبار."
+            : "هذا الاختبار خاص — أدخل كود الطالب لفتح الأسئلة.";
+          document.getElementById("qBox").textContent = "بانتظار إدخال كود صحيح لبدء الاختبار.";
+          return;
+        }
+
+        document.getElementById("codeWrap").style.display = "none";
+        const rows = d.questions || [];
+        QS = rows.map(row => ({
+          type: row.type || "mcq",
+          q: row.q || row.question || "",
+          opts: row.opts || [row.opt1, row.opt2, row.opt3, row.opt4].filter(v => v !== undefined && String(v).trim() !== ""),
+          ans: row.ans ?? row.answer
         }));
-        } catch (err) {
-    QS = [];
-  }
+      } catch {
+        QS = [];
+      }
+
       answers = Array(QS.length).fill(null);
       if (!QS.length) {
         document.getElementById("qBox").textContent = "لا توجد أسئلة مسجلة لهذا الاختبار في تبويب Questions.";
         return;
       }
       render();
+      if (iv) clearInterval(iv);
       iv = setInterval(() => {
         rem--;
         const m = String(Math.floor(rem / 60)).padStart(2, "0");
@@ -76,6 +122,14 @@
     function renderMap() {
       document.getElementById("navMap").innerHTML = QS.map((_,i)=>`<button class="nav-btn ${answers[i]!==null?"answered":""} ${i===cur?"current":""}" onclick="cur=${i};render()">${i+1}</button>`).join("");
     }
+
+    document.getElementById("unlockExamBtn").onclick = () => {
+      const code = document.getElementById("examCode").value.trim();
+      if (!code) return alert("اكتب كود الطالب أولاً.");
+      sessionStorage.setItem("student_code", code);
+      if (examId) sessionStorage.setItem(`student_code_${examId}`, code);
+      loadQuestions(code);
+    };
 
     document.getElementById("prevBtn").onclick = () => { if (cur > 0) { cur--; render(); } };
     document.getElementById("nextBtn").onclick = () => { if (cur < QS.length - 1) { cur++; render(); } };
