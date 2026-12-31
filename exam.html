@@ -6,7 +6,9 @@
   <title>اختبار الرياضيات التفاعلي</title>
   <style>
     body { margin:0; font-family:"Segoe UI",Tahoma,Arial,sans-serif; background:#f4f6f9; color:#1f2937; }
-    .top { position:sticky; top:0; z-index:10; background:#13294b; color:#fff; padding:14px 20px; display:flex; justify-content:space-between; align-items:center; box-shadow:0 2px 8px rgba(0,0,0,.1); }
+    .top { position:sticky; top:0; z-index:10; background:#13294b; color:#fff; padding:14px 20px; display:flex; justify-content:space-between; align-items:center; gap:10px; box-shadow:0 2px 8px rgba(0,0,0,.1); }
+    .top-info { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+    .term-badge { display:none; background:#0f766e; color:#fff; font-size:12px; font-weight:700; padding:4px 10px; border-radius:999px; }
     .wrap { max-width:920px; margin:20px auto 60px; padding:0 16px; }
     .card { background:#fff; border:1px solid #dce3ec; border-radius:14px; padding:20px; margin-bottom:14px; }
     .map { display:grid; grid-template-columns:repeat(auto-fill,minmax(38px,1fr)); gap:6px; margin-top:10px; }
@@ -48,7 +50,10 @@
 </head>
 <body>
   <div class="top">
-    <strong id="examTitle">اختبار الرياضيات</strong>
+    <div class="top-info">
+      <strong id="examTitle">اختبار الرياضيات</strong>
+      <span id="termBadge" class="term-badge"></span>
+    </div>
     <span id="timer">٤٠:٠٠</span>
   </div>
   <div class="wrap">
@@ -75,8 +80,31 @@
     const GAS_URL = "https://script.google.com/macros/s/AKfycbw-D0A2C8_kiE3pMG39-42LXfvnOSvfjBZOp8SKpSvYGwBoOQh-cHTgJ0jmCqW8mkQkGQ/exec";
     const params = new URLSearchParams(location.search);
     const examId = (params.get("id") || params.get("examId") || "").trim();
+
+    const normTerm = (v) => {
+      const s = String(v ?? "").trim().toLowerCase();
+      if (["1", "t1", "term1", "term 1", "اول", "الأول", "الاول", "ترم 1", "ترم1", "فصل 1"].includes(s)) return "1";
+      if (["2", "t2", "term2", "term 2", "ثاني", "الثاني", "تاني", "الثانى", "ترم 2", "ترم2", "فصل 2"].includes(s)) return "2";
+      return s;
+    };
+
+    let currentTerm = normTerm(params.get("term") || "");
     let rem = (Number(params.get("duration")) || 40) * 60;
     let QS = [], answers = [], cur = 0, done = false, iv = null;
+
+    function updateTermBadge() {
+      const badge = document.getElementById("termBadge");
+      if (currentTerm === "1") {
+        badge.textContent = "الترم الأول";
+        badge.style.display = "inline-block";
+      } else if (currentTerm === "2") {
+        badge.textContent = "الترم الثاني";
+        badge.style.display = "inline-block";
+      } else {
+        badge.style.display = "none";
+      }
+    }
+    updateTermBadge();
 
     const hasArabic = (s) => /[\u0600-\u06FF]/.test(String(s || ""));
     const hasLatin = (s) => /[A-Za-z]/.test(String(s || ""));
@@ -93,7 +121,7 @@
     }
 
     const norm = (v) => String(v ?? "").trim().toLowerCase().replace(/[أإآ]/g,"ا").replace(/ة/g,"ه").replace(/ى/g,"ي").replace(/\s+/g," ");
-    const takenKey = () => `taken_${examId}`;
+    const takenKey = () => `taken_${currentTerm ? `t${currentTerm}_` : ""}${examId}`;
     const taken = () => { try { return JSON.parse(localStorage.getItem(takenKey()) || "[]"); } catch { return []; } };
     const getExamCode = () =>
       (params.get("code") || sessionStorage.getItem(`student_code_${examId}`) || sessionStorage.getItem("student_code") || "").trim();
@@ -104,9 +132,14 @@
       if (code && !input.value) input.value = code;
 
       try {
-        const r = await fetch(`${GAS_URL}?action=questions&examId=${encodeURIComponent(examId)}&code=${encodeURIComponent(code)}&t=${Date.now()}`);
+        const termParam = currentTerm ? `&term=${encodeURIComponent(currentTerm)}` : "";
+        const r = await fetch(`${GAS_URL}?action=questions&examId=${encodeURIComponent(examId)}${termParam}&code=${encodeURIComponent(code)}&t=${Date.now()}`);
         const d = await r.json();
         if (d.title) document.getElementById("examTitle").textContent = d.title;
+        if (d.term) {
+          currentTerm = normTerm(d.term);
+          updateTermBadge();
+        }
 
         if (d.locked) {
           document.getElementById("codeWrap").style.display = "block";
@@ -241,7 +274,7 @@
         const r = await fetch(GAS_URL, {
           method: "POST",
           headers: { "Content-Type": "text/plain;charset=utf-8" },
-          body: JSON.stringify({ studentName: name, normalizedName: n, examId, score, total: QS.length, autoSubmitted: auto })
+          body: JSON.stringify({ studentName: name, normalizedName: n, examId, term: currentTerm, score, total: QS.length, autoSubmitted: auto })
         });
         const d = await r.json();
         msg = d.duplicate ? "الاسم مكرر في الشيت." : "تم حفظ النتيجة في Google Sheets.";
