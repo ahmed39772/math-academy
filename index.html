@@ -32,7 +32,8 @@
     .card { position:relative; background:var(--card); border:1px solid var(--border); border-radius:14px; padding:18px; cursor:pointer; transition:.15s; overflow:hidden; }
     .card::after { content:attr(data-sym); position:absolute; left:12px; bottom:6px; font-size:34px; font-weight:800; color:rgba(15,118,110,.08); pointer-events:none; }
     .card:hover { border-color:var(--accent); transform:translateY(-2px); }
-    .badge-priv { display:inline-block; background:#fef3c7; color:var(--lock); font-size:12px; font-weight:700; padding:3px 9px; border-radius:999px; margin-bottom:8px; }
+    .badge-priv { display:inline-block; background:#fef3c7; color:var(--lock); font-size:12px; font-weight:700; padding:3px 9px; border-radius:999px; margin-bottom:8px; margin-inline-end:6px; }
+    .badge-term { display:inline-block; background:#ccfbf1; color:var(--accent); font-size:12px; font-weight:700; padding:3px 9px; border-radius:999px; margin-bottom:8px; }
     .actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; position:relative; z-index:1; }
     .code-box { display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; padding-top:12px; border-top:1px dashed var(--border); position:relative; z-index:1; }
     .code-box input { flex:1; min-width:150px; padding:9px 11px; border:1px solid var(--border); border-radius:9px; font-size:13px; }
@@ -102,10 +103,14 @@
       "إعدادي": ["الصف الأول الإعدادي","الصف الثاني الإعدادي","الصف الثالث الإعدادي"],
       "ثانوي": ["الصف الأول الثانوي","الصف الثاني الثانوي","الصف الثالث الثانوي"]
     };
+    const TERMS = [
+      { value: "1", label: "الترم الأول" },
+      { value: "2", label: "الترم الثاني" }
+    ];
     const SYMS = ["π", "∑", "√", "Δ", "∞", "θ", "∫", "≈"];
 
     let catalog = { lessons:[], exams:[], unlocked:false };
-    let path = { curriculum:null, lang:null, stage:null, grade:null };
+    let path = { curriculum:null, lang:null, stage:null, grade:null, term:null };
     let activeCodeBox = null;
     let codeErrors = {};
 
@@ -115,6 +120,20 @@
       const clean = String(code || "").trim();
       sessionStorage.setItem("student_code", clean);
       if (id) sessionStorage.setItem(codeKey(id), clean);
+    };
+
+    const normTerm = (v) => {
+      const s = String(v ?? "").trim().toLowerCase();
+      if (["1", "t1", "term1", "term 1", "اول", "الأول", "الاول", "ترم 1", "ترم1", "فصل 1"].includes(s)) return "1";
+      if (["2", "t2", "term2", "term 2", "ثاني", "الثاني", "تاني", "الثانى", "ترم 2", "ترم2", "فصل 2"].includes(s)) return "2";
+      return s;
+    };
+
+    const termLabel = (v) => {
+      const nt = normTerm(v);
+      if (nt === "1") return "الترم الأول";
+      if (nt === "2") return "الترم الثاني";
+      return "";
     };
 
     async function init() {
@@ -147,18 +166,21 @@
 
     function renderHierarchy(targetId, mode) {
       const el = document.getElementById(targetId);
-      const steps = [path.curriculum, path.lang, path.stage, path.grade].filter(Boolean);
-      let html = `<div class="crumb">المسار: ${steps.length ? steps.join(" ← ") : "اختر المنهج"} ${steps.length ? `<button class="btn secondary" style="padding:4px 10px;font-size:12px" onclick="resetPath()">رجوع</button>` : ""}</div>`;
+      const termText = path.term ? termLabel(path.term) : null;
+      const steps = [path.curriculum, path.lang, path.stage, path.grade, termText].filter(Boolean);
+      let html = `<div class="crumb">المسار: ${steps.length ? steps.join(" ← ") : "اختر المنهج"} ${steps.length ? `<button class="btn secondary" style="padding:4px 10px;font-size:12px" onclick="stepBack()">رجوع خطوة</button> <button class="btn secondary" style="padding:4px 10px;font-size:12px" onclick="resetPath()">البداية</button>` : ""}</div>`;
       if (!path.curriculum) html += `<div class="grid-4">${CURRICULA.map((c,i)=>`<div class="card" data-sym="${SYMS[i%SYMS.length]}" onclick="pick('curriculum','${c}')"><h3>${c}</h3></div>`).join("")}</div>`;
       else if (!path.lang) html += `<div class="grid-2">${LANGS.map((l,i)=>`<div class="card" data-sym="${SYMS[i%SYMS.length]}" onclick="pick('lang','${l}')"><h3>${l}</h3></div>`).join("")}</div>`;
       else if (!path.stage) html += `<div class="grid-4">${Object.keys(STAGES).map((s,i)=>`<div class="card" data-sym="${SYMS[i%SYMS.length]}" onclick="pick('stage','${s}')"><h3>${s}</h3></div>`).join("")}</div>`;
       else if (!path.grade) html += `<div class="grid-4">${STAGES[path.stage].map((g,i)=>`<div class="card" data-sym="${SYMS[i%SYMS.length]}" onclick="pick('grade','${g}')"><h3>${g}</h3></div>`).join("")}</div>`;
+      else if (!path.term) html += `<div class="grid-2">${TERMS.map((t,i)=>`<div class="card" data-sym="${SYMS[i%SYMS.length]}" onclick="pick('term','${t.value}')"><h3>${t.label}</h3></div>`).join("")}</div>`;
       else {
         const list = (mode==="exams"?catalog.exams:catalog.lessons).filter(x =>
           (norm(x.curriculum).includes(norm(path.curriculum)) || norm(path.curriculum).includes(norm(x.curriculum))) &&
           norm(x.lang)===norm(path.lang) &&
           norm(x.stage)===norm(path.stage) &&
-          norm(x.grade)===norm(path.grade)
+          norm(x.grade)===norm(path.grade) &&
+          (!x.term || normTerm(x.term)===normTerm(path.term))
         );
         html += `<div class="grid-2">${list.length ? list.map((it,i)=>{
           const itemId = String(it.examId || it.id || `${mode}_${i}`);
@@ -169,9 +191,14 @@
           const showBox = activeCodeBox === boxKey;
           const codeParam = encodeURIComponent(saved);
           const inputId = `code_${mode}_${i}`;
+          const itemTerm = normTerm(it.term) || path.term;
+          const tLabel = termLabel(itemTerm);
           return `
           <div class="card" data-sym="${SYMS[i%SYMS.length]}">
-            ${isPriv ? `<span class="badge-priv">${locked ? "محتوى خاص — يتطلب كود" : "محتوى خاص"}</span>` : ""}
+            <div>
+              ${tLabel ? `<span class="badge-term">${tLabel}</span>` : ""}
+              ${isPriv ? `<span class="badge-priv">${locked ? "محتوى خاص — يتطلب كود" : "محتوى خاص"}</span>` : ""}
+            </div>
             <h4>${esc(it.title)}</h4>
             <div class="actions">
               ${it.videoUrl ? (locked
@@ -182,7 +209,7 @@
                 ? `<button class="btn file" type="button" onclick="event.stopPropagation();toggleCodeBox('${boxKey}')">كود الملزمة</button>`
                 : `<a class="btn file" href="${esc(it.fileUrl)}" target="_blank" rel="noopener">تحميل الملزمة / PDF</a>`
               ) : ""}
-              ${it.examId ? `<a class="btn ${locked ? "lock" : ""}" href="exam.html?id=${encodeURIComponent(it.examId)}&duration=${encodeURIComponent(it.duration||40)}${saved ? `&code=${codeParam}` : ""}">${locked ? "دخول الاختبار (بكود)" : "بدء الاختبار"}</a>` : ""}
+              ${it.examId ? `<a class="btn ${locked ? "lock" : ""}" href="exam.html?id=${encodeURIComponent(it.examId)}&duration=${encodeURIComponent(it.duration||40)}&term=${encodeURIComponent(itemTerm)}${saved ? `&code=${codeParam}` : ""}">${locked ? "دخول الاختبار (بكود)" : "بدء الاختبار"}</a>` : ""}
             </div>
             ${showBox ? `
               <div class="code-box" onclick="event.stopPropagation()">
@@ -192,7 +219,7 @@
               </div>
             ` : ""}
           </div>`;
-        }).join("") : `<div class="card" data-sym="∅">لا يوجد محتوى مضاف لهذا الصف في Google Sheets بعد.</div>`}</div>`;
+        }).join("") : `<div class="card" data-sym="∅">لا يوجد محتوى مضاف لهذا الترم في Google Sheets بعد.</div>`}</div>`;
       }
       el.innerHTML = html;
     }
@@ -229,7 +256,16 @@
     };
 
     window.pick = (k,v) => { path[k]=v; renderAll(); };
-    window.resetPath = () => { path={curriculum:null,lang:null,stage:null,grade:null}; activeCodeBox=null; renderAll(); };
+    window.stepBack = () => {
+      if (path.term) path.term = null;
+      else if (path.grade) path.grade = null;
+      else if (path.stage) path.stage = null;
+      else if (path.lang) path.lang = null;
+      else if (path.curriculum) path.curriculum = null;
+      activeCodeBox = null;
+      renderAll();
+    };
+    window.resetPath = () => { path={curriculum:null,lang:null,stage:null,grade:null,term:null}; activeCodeBox=null; renderAll(); };
 
     function renderAll() {
       renderHierarchy("view-curricula","lessons");
@@ -258,7 +294,7 @@
           addMsg(d.reply||"تعذر الرد حالياً.","bot"); return;
         } catch {}
       }
-      addMsg(/إجابة|حل|غش/i.test(q) ? "لا أقدم حلولاً لاختبارات جارية؛ يمكنني توجيهك للدرس." : "اختر المنهج والصف من تبويب المناهج أو الاختبارات.", "bot");
+      addMsg(/إجابة|حل|غش/i.test(q) ? "لا أقدم حلولاً لاختبارات جارية؛ يمكنني توجيهك للدرس." : "اختر المنهج والصف والترم من تبويب المناهج أو الاختبارات.", "bot");
     };
 
     init();
