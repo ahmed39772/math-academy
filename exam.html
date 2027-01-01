@@ -37,10 +37,16 @@
     .btn { background:#0f766e; color:#fff; border:0; padding:11px 18px; border-radius:9px; cursor:pointer; font-weight:700; font-size:15px; }
     .btn.sec { background:#475569; }
     input[type="text"], #studentName, #examCode { width:100%; padding:10px 12px; border:1px solid #cbd5e1; border-radius:9px; margin-bottom:10px; box-sizing:border-box; font-size:15px; }
+
+    /* بوابة الدخول قبل بدء الاختبار */
+    .gate-card h3 { margin:0 0 8px; color:#13294b; font-size:19px; }
+    .gate-sub { margin:0 0 14px; color:#475569; font-size:14px; line-height:1.6; }
     .code-wrap { display:none; margin-bottom:12px; padding:12px; border-radius:10px; background:#fffbeb; border:1px solid #fde68a; }
-    .code-row { display:flex; gap:8px; align-items:center; }
-    .code-row input { margin-bottom:0; }
     .code-msg { color:#92400e; font-size:13px; font-weight:600; margin-bottom:8px; }
+    .gate-err { color:#b91c1c; background:#fef2f2; border:1px solid #fecaca; padding:9px 12px; border-radius:9px; font-size:13px; font-weight:600; margin-bottom:10px; display:none; }
+
+    .student-bar { display:none; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:10px; padding:10px 12px; border-radius:10px; background:#f8fafc; border:1px solid #e2e8f0; font-size:14px; }
+    #examStage, #actionsRow { display:none; }
     #timer { font-variant-numeric:lining-nums; direction:ltr; }
 
     @media (max-width: 720px) {
@@ -58,22 +64,37 @@
     <span id="timer">40:00</span>
   </div>
   <div class="wrap">
-    <div class="card">
+    <!-- 1. بوابة تسجيل البيانات أولاً -->
+    <div class="card gate-card" id="gateCard">
+      <h3>تسجيل بيانات الطالب لبدء الاختبار</h3>
+      <p class="gate-sub">اكتب اسمك الثلاثي أولاً. إذا كان الاختبار خاصاً سيُطلب منك إدخال الكود قبل عرض الأسئلة.</p>
+      <label for="studentName" style="display:block;font-size:13px;font-weight:700;margin-bottom:5px;color:#334155;">الاسم الثلاثي للطالب (مطلوب)</label>
       <input id="studentName" placeholder="الاسم الثلاثي للطالب (ممنوع التكرار)" required />
       <div class="code-wrap" id="codeWrap">
         <div class="code-msg" id="codeMsg">هذا الاختبار خاص — أدخل كود الطالب لفتح الأسئلة.</div>
+        <label for="examCode" style="display:block;font-size:13px;font-weight:700;margin-bottom:5px;color:#92400e;">كود الطالب (مطلوب للاختبارات الخاصة)</label>
         <div class="code-row">
           <input id="examCode" placeholder="كود الطالب الخاص بالاختبار" autocomplete="off" />
-          <button class="btn" type="button" id="unlockExamBtn">فتح الاختبار</button>
         </div>
+      </div>
+      <div class="gate-err" id="gateErr"></div>
+      <button class="btn" type="button" id="startExamBtn">بدء الاختبار</button>
+    </div>
+
+    <!-- 2. شريط الطالب وخريطة الأسئلة بعد الدخول -->
+    <div class="card" id="examStage">
+      <div class="student-bar" id="studentBar">
+        <span>الطالب: <strong id="studentDisplay"></strong></span>
+        <span style="color:#0f766e;font-weight:700;">الوقت محفوظ تلقائياً</span>
       </div>
       <div class="map" id="navMap"></div>
     </div>
-    <div class="card" id="qBox">جاري تحميل الأسئلة...</div>
-    <div style="display:flex;gap:10px;flex-wrap:wrap;">
-      <button class="btn sec" id="prevBtn">السابق</button>
-      <button class="btn sec" id="nextBtn">التالي</button>
-      <button class="btn" id="submitBtn">تسليم الاختبار</button>
+
+    <div class="card" id="qBox" style="display:none;">جاري تحميل الأسئلة...</div>
+    <div id="actionsRow" style="gap:10px;flex-wrap:wrap;">
+      <button class="btn sec" type="button" id="prevBtn">السابق</button>
+      <button class="btn sec" type="button" id="nextBtn">التالي</button>
+      <button class="btn" type="button" id="submitBtn">تسليم الاختبار</button>
     </div>
     <div id="result"></div>
   </div>
@@ -90,8 +111,10 @@
     };
 
     let currentTerm = normTerm(params.get("term") || "");
-    let rem = (Number(params.get("duration")) || 40) * 60;
+    const defaultDurationSec = (Number(params.get("duration")) || 40) * 60;
+    let rem = defaultDurationSec;
     let QS = [], answers = [], cur = 0, done = false, iv = null;
+    let activeStudentName = "", activeStudentNorm = "", examRequiresCode = false;
 
     function updateTermBadge() {
       const badge = document.getElementById("termBadge");
@@ -123,20 +146,117 @@
     }
 
     const norm = (v) => String(v ?? "").trim().toLowerCase().replace(/[أإآ]/g,"ا").replace(/ة/g,"ه").replace(/ى/g,"ي").replace(/\s+/g," ");
-    const takenKey = () => `taken_${currentTerm ? `t${currentTerm}_` : ""}${examId}`;
+    const scopePrefix = () => `${currentTerm ? `t${currentTerm}_` : ""}${examId}`;
+    const takenKey = () => `taken_${scopePrefix()}`;
     const taken = () => { try { return JSON.parse(localStorage.getItem(takenKey()) || "[]"); } catch { return []; } };
-    const getExamCode = () =>
-      (params.get("code") || sessionStorage.getItem(`student_code_${examId}`) || sessionStorage.getItem("student_code") || "").trim();
+    const sessionKey = (studentNorm) => `exam_session_${scopePrefix()}_${studentNorm}`;
 
-    async function loadQuestions(overrideCode) {
-      const code = String(overrideCode ?? getExamCode()).trim();
-      const input = document.getElementById("examCode");
-      if (code && !input.value) input.value = code;
+    function loadSessionState(studentNorm) {
+      try {
+        return JSON.parse(localStorage.getItem(sessionKey(studentNorm)) || "null");
+      } catch {
+        return null;
+      }
+    }
+
+    function saveSessionState() {
+      if (!activeStudentNorm) return;
+      const prev = loadSessionState(activeStudentNorm) || {};
+      const state = {
+        studentName: activeStudentName,
+        endAt: prev.endAt || (Date.now() + defaultDurationSec * 1000),
+        answers: answers,
+        cur: cur,
+        done: done
+      };
+      localStorage.setItem(sessionKey(activeStudentNorm), JSON.stringify(state));
+      return state;
+    }
+
+    function setTimerDisplay(sec) {
+      const safe = Math.max(0, Math.floor(sec));
+      const m = String(Math.floor(safe / 60)).padStart(2, "0");
+      const s = String(safe % 60).padStart(2, "0");
+      document.getElementById("timer").textContent = `${m}:${s}`;
+    }
+    setTimerDisplay(defaultDurationSec);
+
+    function showGateError(msg) {
+      const el = document.getElementById("gateErr");
+      el.textContent = msg;
+      el.style.display = "block";
+    }
+
+    function clearGateError() {
+      const el = document.getElementById("gateErr");
+      el.textContent = "";
+      el.style.display = "none";
+    }
+
+    // فحص أولي لمعرفة هل الاختبار خاص أم عام دون فتح الأسئلة أو حفظ كود
+    async function probeExamAccess() {
+      if (!examId) {
+        showGateError("معرف الاختبار غير موجود في الرابط.");
+        return;
+      }
+      try {
+        const termParam = currentTerm ? `&term=${encodeURIComponent(currentTerm)}` : "";
+        const r = await fetch(`${GAS_URL}?action=questions&examId=${encodeURIComponent(examId)}${termParam}&t=${Date.now()}`);
+        const d = await r.json();
+        if (d.title) document.getElementById("examTitle").textContent = d.title;
+        if (d.term) {
+          currentTerm = normTerm(d.term);
+          updateTermBadge();
+        }
+        if (d.locked) {
+          examRequiresCode = true;
+          document.getElementById("codeWrap").style.display = "block";
+          document.getElementById("codeMsg").textContent = "هذا الاختبار خاص — أدخل كود الطالب للتحقق وفتح الأسئلة.";
+        } else {
+          examRequiresCode = false;
+          document.getElementById("codeWrap").style.display = "none";
+        }
+      } catch {
+        // لو فشل الفحص المبدئي نسمح للمستخدم بالمحاولة عند الضغط على بدء الاختبار
+      }
+    }
+
+    function startCountdown(endAt) {
+      if (iv) clearInterval(iv);
+      const tick = () => {
+        const leftSec = Math.max(0, Math.ceil((endAt - Date.now()) / 1000));
+        setTimerDisplay(leftSec);
+        if (leftSec <= 0) {
+          clearInterval(iv);
+          finish(true);
+        }
+      };
+      tick();
+      iv = setInterval(tick, 1000);
+    }
+
+    async function enterExam() {
+      clearGateError();
+      const name = document.getElementById("studentName").value.trim();
+      if (!name) return showGateError("اكتب الاسم الثلاثي للطالب أولاً.");
+      const n = norm(name);
+      if (taken().includes(n)) return showGateError("تم تسجيل هذا الاسم في هذا الاختبار مسبقاً.");
+
+      const code = document.getElementById("examCode").value.trim();
+      if (examRequiresCode && !code) {
+        document.getElementById("codeWrap").style.display = "block";
+        return showGateError("هذا الاختبار خاص — أدخل كود الطالب لفتح الأسئلة.");
+      }
+
+      const btn = document.getElementById("startExamBtn");
+      btn.disabled = true;
+      btn.textContent = "جاري التحقق...";
 
       try {
         const termParam = currentTerm ? `&term=${encodeURIComponent(currentTerm)}` : "";
         const r = await fetch(`${GAS_URL}?action=questions&examId=${encodeURIComponent(examId)}${termParam}&code=${encodeURIComponent(code)}&t=${Date.now()}`);
         const d = await r.json();
+
         if (d.title) document.getElementById("examTitle").textContent = d.title;
         if (d.term) {
           currentTerm = normTerm(d.term);
@@ -144,15 +264,13 @@
         }
 
         if (d.locked) {
+          examRequiresCode = true;
           document.getElementById("codeWrap").style.display = "block";
-          document.getElementById("codeMsg").textContent = code
-            ? "الكود غير صحيح أو غير مفعّل لهذا الاختبار."
-            : "هذا الاختبار خاص — أدخل كود الطالب لفتح الأسئلة.";
-          document.getElementById("qBox").textContent = "بانتظار إدخال كود صحيح لبدء الاختبار.";
+          document.getElementById("codeMsg").textContent = "الكود غير صحيح أو غير مفعّل لهذا الاختبار.";
+          showGateError("الكود غير صحيح أو غير مفعّل لهذا الاختبار.");
           return;
         }
 
-        document.getElementById("codeWrap").style.display = "none";
         const rows = d.questions || [];
         QS = rows.map(row => ({
           type: row.type || "mcq",
@@ -162,24 +280,51 @@
           opts: row.opts || [row.opt1, row.opt2, row.opt3, row.opt4].filter(v => v !== undefined && String(v).trim() !== ""),
           ans: row.ans ?? row.answer
         }));
-      } catch {
-        QS = [];
-      }
 
-      answers = Array(QS.length).fill(null);
-      if (!QS.length) {
-        document.getElementById("qBox").textContent = "لا توجد أسئلة مسجلة لهذا الاختبار في تبويب الأسئلة.";
-        return;
+        if (!QS.length) {
+          showGateError("لا توجد أسئلة مسجلة لهذا الاختبار في تبويب الأسئلة.");
+          return;
+        }
+
+        activeStudentName = name;
+        activeStudentNorm = n;
+
+        // استعادة الإجابات والوقت المتبقي لنفس الطالب في حال عمل تحديث للصفحة
+        const saved = loadSessionState(n);
+        if (saved && Array.isArray(saved.answers) && saved.answers.length === QS.length) {
+          answers = saved.answers;
+          cur = Math.min(Math.max(Number(saved.cur) || 0, 0), QS.length - 1);
+        } else {
+          answers = Array(QS.length).fill(null);
+          cur = 0;
+        }
+
+        const durationSec = (Number(d.duration) || Number(params.get("duration")) || 40) * 60;
+        const endAt = (saved && Number(saved.endAt) > 0) ? Number(saved.endAt) : (Date.now() + durationSec * 1000);
+
+        localStorage.setItem(sessionKey(n), JSON.stringify({
+          studentName: activeStudentName,
+          endAt: endAt,
+          answers: answers,
+          cur: cur,
+          done: false
+        }));
+
+        document.getElementById("gateCard").style.display = "none";
+        document.getElementById("examStage").style.display = "block";
+        document.getElementById("studentBar").style.display = "flex";
+        document.getElementById("studentDisplay").textContent = activeStudentName;
+        document.getElementById("qBox").style.display = "block";
+        document.getElementById("actionsRow").style.display = "flex";
+
+        render();
+        startCountdown(endAt);
+      } catch {
+        showGateError("تعذر الاتصال بـ Apps Script للتحقق من الاختبار.");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "بدء الاختبار";
       }
-      render();
-      if (iv) clearInterval(iv);
-      iv = setInterval(() => {
-        rem--;
-        const m = String(Math.floor(rem / 60)).padStart(2, "0");
-        const s = String(rem % 60).padStart(2, "0");
-        document.getElementById("timer").textContent = `${m}:${s}`;
-        if (rem <= 0) { clearInterval(iv); finish(true); }
-      }, 1000);
     }
 
     function render() {
@@ -225,6 +370,7 @@
       box.querySelectorAll('input[type="radio"]').forEach(inp => {
         inp.onchange = () => {
           answers[cur] = inp.value;
+          saveSessionState();
           box.querySelectorAll(".opt").forEach(el => el.classList.remove("selected"));
           inp.closest(".opt").classList.add("selected");
           renderMap();
@@ -235,27 +381,20 @@
 
     function renderMap() {
       document.getElementById("navMap").innerHTML = QS.map((_, i) =>
-        `<button class="nav-btn ${answers[i] !== null ? "answered" : ""} ${i === cur ? "current" : ""}" onclick="cur=${i};render()">${i + 1}</button>`
+        `<button type="button" class="nav-btn ${answers[i] !== null ? "answered" : ""} ${i === cur ? "current" : ""}" onclick="cur=${i};saveSessionState();render()">${i + 1}</button>`
       ).join("");
     }
 
-    document.getElementById("unlockExamBtn").onclick = () => {
-      const code = document.getElementById("examCode").value.trim();
-      if (!code) return alert("اكتب كود الطالب أولاً.");
-      sessionStorage.setItem("student_code", code);
-      if (examId) sessionStorage.setItem(`student_code_${examId}`, code);
-      loadQuestions(code);
-    };
-
-    document.getElementById("prevBtn").onclick = () => { if (cur > 0) { cur--; render(); } };
-    document.getElementById("nextBtn").onclick = () => { if (cur < QS.length - 1) { cur++; render(); } };
+    document.getElementById("startExamBtn").onclick = enterExam;
+    document.getElementById("prevBtn").onclick = () => { if (cur > 0) { cur--; saveSessionState(); render(); } };
+    document.getElementById("nextBtn").onclick = () => { if (cur < QS.length - 1) { cur++; saveSessionState(); render(); } };
 
     async function finish(auto = false) {
       if (done || !QS.length) return;
-      const name = document.getElementById("studentName").value.trim();
+      const name = activeStudentName || document.getElementById("studentName").value.trim();
       if (!name) return alert("اكتب اسم الطالب.");
-      const n = norm(name);
-      if (taken().includes(n)) return alert("تم تسجيل هذا الاسم في هذا الاختبار مسبقاً.");
+      const n = activeStudentNorm || norm(name);
+      if (taken().includes(n) && !auto) return alert("تم تسجيل هذا الاسم في هذا الاختبار مسبقاً.");
 
       let score = 0;
       QS.forEach((it, i) => {
@@ -269,7 +408,9 @@
 
       done = true;
       clearInterval(iv);
+      setTimerDisplay(0);
       localStorage.setItem(takenKey(), JSON.stringify([...new Set([...taken(), n])]));
+      localStorage.removeItem(sessionKey(n));
 
       let msg = "لم يتم الإرسال للشيت.";
       try {
@@ -282,11 +423,12 @@
         msg = d.duplicate ? "الاسم مكرر في الشيت." : "تم حفظ النتيجة في Google Sheets.";
       } catch { msg = "تعذر الاتصال بالشيت."; }
 
+      document.getElementById("actionsRow").style.display = "none";
       document.getElementById("result").innerHTML = `<div class="card"><strong>النتيجة: ${score} / ${QS.length}</strong> — ${msg}</div>`;
     }
 
     document.getElementById("submitBtn").onclick = () => finish(false);
-    loadQuestions();
+    probeExamAccess();
   </script>
 </body>
 </html>
