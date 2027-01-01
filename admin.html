@@ -234,6 +234,34 @@
       </div>
       <div id="imgMsg" class="msg"></div>
     </section>
+
+    <section class="card">
+      <h2>6. تفعيل أو إيقاف درس / اختبار</h2>
+      <div class="grid">
+        <div>
+          <label for="toggleType">النوع</label>
+          <select id="toggleType">
+            <option value="exam">اختبار</option>
+            <option value="lesson">درس</option>
+          </select>
+        </div>
+        <div>
+          <label for="toggleId">معرف الاختبار أو الدرس (ID)</label>
+          <input id="toggleId" placeholder="مثال: math3 أو alg_t1_les1" />
+        </div>
+        <div>
+          <label for="toggleState">الحالة</label>
+          <select id="toggleState">
+            <option value="no">إيقاف (إخفاء عن الطلاب)</option>
+            <option value="yes">تفعيل (إظهار للطلاب)</option>
+          </select>
+        </div>
+      </div>
+      <div class="row-actions">
+        <button class="btn" type="button" id="toggleBtn">تحديث الحالة</button>
+      </div>
+      <div id="toggleMsg" class="msg"></div>
+    </section>
   </main>
 
   <script>
@@ -284,6 +312,7 @@
         if (d.ok) {
           document.getElementById("qExamId").value = examId;
           document.getElementById("imgExamId").value = examId;
+          document.getElementById("toggleId").value = examId;
           showMsg("examMsg", d.message || "تم إضافة الاختبار بنجاح.", true);
         } else {
           showMsg("examMsg", d.error || "فشل الحفظ.", false);
@@ -367,6 +396,8 @@
         });
         const d = await r.json();
         if (d.ok) {
+          document.getElementById("toggleType").value = "lesson";
+          document.getElementById("toggleId").value = lessonId;
           showMsg("lessonMsg", d.message || "تم إضافة الدرس بنجاح.", true);
         } else {
           showMsg("lessonMsg", d.error || "فشل حفظ الدرس.", false);
@@ -408,6 +439,38 @@
         }
       } catch {
         showMsg("imgMsg", "تعذر الاتصال بـ Apps Script.", false);
+      }
+    };
+
+    document.getElementById("toggleBtn").onclick = async () => {
+      const password = passEl.value.trim();
+      const itemType = document.getElementById("toggleType").value;
+      const itemId = document.getElementById("toggleId").value.trim();
+      const active = document.getElementById("toggleState").value === "yes";
+
+      if (!password) return showMsg("toggleMsg", "اكتب كلمة السر أولاً.", false);
+      if (!itemId) return showMsg("toggleMsg", "اكتب معرف الدرس أو الاختبار.", false);
+
+      try {
+        const r = await fetch(GAS_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({
+            action: "admin_toggle_item",
+            password,
+            itemType,
+            itemId,
+            active
+          })
+        });
+        const d = await r.json();
+        if (d.ok) {
+          showMsg("toggleMsg", d.message || "تم تحديث الحالة بنجاح.", true);
+        } else {
+          showMsg("toggleMsg", d.error || "فشل تحديث الحالة.", false);
+        }
+      } catch {
+        showMsg("toggleMsg", "تعذر الاتصال بـ Apps Script.", false);
       }
     };
   </script>
