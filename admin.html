@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>لوحة إدارة الاختبارات — أكاديمية الرياضيات</title>
+  <style>
+    :root { --bg:#f3f6fa; --card:#fff; --primary:#13294b; --accent:#0f766e; --border:#dbe3ee; --muted:#64748b; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:"Segoe UI",Tahoma,Arial,sans-serif; background:var(--bg); color:#0f172a; }
+    header { background:var(--primary); color:#fff; padding:14px 20px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; }
+    header a { color:#ccfbf1; text-decoration:none; font-weight:700; font-size:14px; }
+    .wrap { max-width:920px; margin:22px auto 60px; padding:0 16px; display:flex; flex-direction:column; gap:18px; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:20px; }
+    h2 { margin:0 0 14px; font-size:19px; color:var(--primary); }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:12px; }
+    label { display:block; font-size:13px; font-weight:700; margin-bottom:5px; color:#334155; }
+    input, select, textarea {
+      width:100%; padding:10px 12px; border:1px solid #cbd5e1; border-radius:9px;
+      font-size:14px; font-family:inherit; background:#fff;
+    }
+    textarea { min-height:220px; direction:ltr; font-family:Consolas,monospace; font-size:13px; }
+    .row-actions { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-top:14px; }
+    .btn { background:var(--accent); color:#fff; border:0; padding:11px 18px; border-radius:9px; cursor:pointer; font-weight:700; font-size:14px; }
+    .btn.sec { background:#475569; }
+    .msg { margin-top:12px; padding:10px 12px; border-radius:9px; font-size:14px; font-weight:600; display:none; }
+    .msg.ok { display:block; background:#ccfbf1; color:#0f766e; }
+    .msg.err { display:block; background:#fee2e2; color:#b91c1c; }
+    .hint { font-size:12px; color:var(--muted); margin-top:6px; line-height:1.6; }
+  </style>
+</head>
+<body>
+  <header>
+    <strong>لوحة إدارة الاختبارات — MR /Ahmed Hamada</strong>
+    <a href="index.html">العودة للمنصة ←</a>
+  </header>
+
+  <main class="wrap">
+    <section class="card">
+      <h2>1. صلاحية المدرّس</h2>
+      <div class="grid">
+        <div>
+          <label for="adminPass">كلمة السر (ADMIN_PASS)</label>
+          <input id="adminPass" type="password" placeholder="أدخل كلمة السر" />
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>2. إضافة اختبار جديد</h2>
+      <div class="grid">
+        <div>
+          <label for="exId">معرف الاختبار (examId بالإنجليزي)</label>
+          <input id="exId" placeholder="مثال: alg_t1_powers" />
+        </div>
+        <div>
+          <label for="exTitle">عنوان الاختبار</label>
+          <input id="exTitle" placeholder="مثال: اختبار القوى والأسس" />
+        </div>
+        <div>
+          <label for="exCurr">المنهج</label>
+          <select id="exCurr">
+            <option>المنهج المصري</option>
+            <option>المنهج السعودي</option>
+            <option>المنهج الإماراتي</option>
+            <option>المنهج القطري</option>
+          </select>
+        </div>
+        <div>
+          <label for="exLang">اللغة</label>
+          <select id="exLang">
+            <option>عربي</option>
+            <option>إنجليزي (Math)</option>
+          </select>
+        </div>
+        <div>
+          <label for="exStage">المرحلة</label>
+          <select id="exStage">
+            <option>إعدادي</option>
+            <option>ثانوي</option>
+            <option>ابتدائي</option>
+          </select>
+        </div>
+        <div>
+          <label for="exGrade">الصف</label>
+          <input id="exGrade" value="الصف الثالث الإعدادي" />
+        </div>
+        <div>
+          <label for="exTerm">الترم</label>
+          <select id="exTerm">
+            <option value="1">الترم الأول (1)</option>
+            <option value="2">الترم الثاني (2)</option>
+          </select>
+        </div>
+        <div>
+          <label for="exDur">المدة (دقيقة)</label>
+          <input id="exDur" type="number" value="40" />
+        </div>
+        <div>
+          <label for="exPriv">حالة الاختبار</label>
+          <select id="exPriv">
+            <option value="no">عام (بدون كود)</option>
+            <option value="yes">خاص (بكود طالب)</option>
+          </select>
+        </div>
+        <div>
+          <label for="exCode">كود الاختبار (اختياري)</label>
+          <input id="exCode" placeholder="مثال: 2027" />
+        </div>
+      </div>
+      <div class="row-actions">
+        <button class="btn" type="button" id="createExamBtn">حفظ الاختبار في الشيت</button>
+        <button class="btn sec" type="button" id="genCodeBtn">توليد كود عشوائي</button>
+      </div>
+      <div id="examMsg" class="msg"></div>
+    </section>
+
+    <section class="card">
+      <h2>3. استيراد أسئلة دفعة واحدة (JSON)</h2>
+      <div class="grid" style="margin-bottom:12px;">
+        <div>
+          <label for="qExamId">معرف الاختبار اللي هتضيفله الأسئلة</label>
+          <input id="qExamId" placeholder="مثال: alg_t1_powers" />
+        </div>
+      </div>
+      <label for="qJson">الصق كود الأسئلة (JSON) هنا</label>
+      <textarea id="qJson" placeholder='[
+  { "q": "أي مما يأتي يساوي (a⁴)⁷ ؟", "opt1": "a³", "opt2": "a¹¹", "opt3": "a²⁸", "opt4": "a⁴⁷", "ans": 3, "imageUrl": "" }
+]'></textarea>
+      <div class="hint">
+        الصق مصفوفة الأسئلة بصيغة JSON، حدد معرف الاختبار فوق، واضغط "رفع الأسئلة للشيت".
+      </div>
+      <div class="row-actions">
+        <button class="btn" type="button" id="importBtn">رفع الأسئلة للشيت</button>
+      </div>
+      <div id="qMsg" class="msg"></div>
+    </section>
+  </main>
+
+  <script>
+    const GAS_URL = "https://script.google.com/macros/s/AKfycbw-D0A2C8_kiE3pMG39-42LXfvnOSvfjBZOp8SKpSvYGwBoOQh-cHTgJ0jmCqW8mkQkGQ/exec";
+
+    const passEl = document.getElementById("adminPass");
+    passEl.value = sessionStorage.getItem("admin_pass") || "";
+    passEl.addEventListener("input", () => sessionStorage.setItem("admin_pass", passEl.value));
+
+    function showMsg(id, text, isOk) {
+      const el = document.getElementById(id);
+      el.textContent = text;
+      el.className = "msg " + (isOk ? "ok" : "err");
+    }
+
+    document.getElementById("genCodeBtn").onclick = () => {
+      document.getElementById("exPriv").value = "yes";
+      document.getElementById("exCode").value = String(Math.floor(100000 + Math.random() * 900000));
+    };
+
+    document.getElementById("createExamBtn").onclick = async () => {
+      const password = passEl.value.trim();
+      const examId = document.getElementById("exId").value.trim();
+      const title = document.getElementById("exTitle").value.trim();
+      if (!password) return showMsg("examMsg", "اكتب كلمة السر أولاً.", false);
+      if (!examId || !title) return showMsg("examMsg", "اكتب معرف الاختبار والعنوان.", false);
+
+      try {
+        const r = await fetch(GAS_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({
+            action: "admin_create_exam",
+            password,
+            examId,
+            title,
+            curriculum: document.getElementById("exCurr").value,
+            lang: document.getElementById("exLang").value,
+            stage: document.getElementById("exStage").value,
+            grade: document.getElementById("exGrade").value.trim(),
+            term: document.getElementById("exTerm").value,
+            duration: Number(document.getElementById("exDur").value) || 40,
+            isPrivate: document.getElementById("exPriv").value === "yes",
+            code: document.getElementById("exCode").value.trim()
+          })
+        });
+        const d = await r.json();
+        if (d.ok) {
+          document.getElementById("qExamId").value = examId;
+          showMsg("examMsg", d.message || "تم إضافة الاختبار بنجاح.", true);
+        } else {
+          showMsg("examMsg", d.error || "فشل الحفظ.", false);
+        }
+      } catch {
+        showMsg("examMsg", "تعذر الاتصال بـ Apps Script.", false);
+      }
+    };
+
+    document.getElementById("importBtn").onclick = async () => {
+      const password = passEl.value.trim();
+      const examId = document.getElementById("qExamId").value.trim();
+      const raw = document.getElementById("qJson").value.trim();
+      if (!password) return showMsg("qMsg", "اكتب كلمة السر أولاً.", false);
+      if (!examId) return showMsg("qMsg", "اكتب معرف الاختبار.", false);
+      if (!raw) return showMsg("qMsg", "الصق كود الأسئلة (JSON) أولاً.", false);
+
+      let questions;
+      try {
+        questions = JSON.parse(raw);
+        if (!Array.isArray(questions) || !questions.length) throw new Error();
+      } catch {
+        return showMsg("qMsg", "صيغة JSON غير صحيحة — تأكد من نسخ الكود بالكامل.", false);
+      }
+
+      try {
+        const r = await fetch(GAS_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({
+            action: "admin_import_questions",
+            password,
+            examId,
+            questions
+          })
+        });
+        const d = await r.json();
+        if (d.ok) {
+          showMsg("qMsg", d.message || `تم رفع ${d.count} سؤال بنجاح.`, true);
+          document.getElementById("qJson").value = "";
+        } else {
+          showMsg("qMsg", d.error || "فشل رفع الأسئلة.", false);
+        }
+      } catch {
+        showMsg("qMsg", "تعذر الاتصال بـ Apps Script.", false);
+      }
+    };
+  </script>
+</body>
+</html>
