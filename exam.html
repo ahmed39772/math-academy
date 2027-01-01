@@ -12,7 +12,7 @@
     .wrap { max-width:920px; margin:20px auto 60px; padding:0 16px; }
     .card { background:#fff; border:1px solid #dce3ec; border-radius:14px; padding:20px; margin-bottom:14px; }
     .map { display:grid; grid-template-columns:repeat(auto-fill,minmax(38px,1fr)); gap:6px; margin-top:10px; }
-    .nav-btn { padding:8px 0; border:1px solid #cbd5e1; background:#fff; border-radius:8px; cursor:pointer; font-weight:700; transition:.15s; }
+    .nav-btn { padding:8px 0; border:1px solid #cbd5e1; background:#fff; border-radius:8px; cursor:pointer; font-weight:700; transition:.15s; font-variant-numeric:lining-nums; }
     .nav-btn.answered { background:#ccfbf1; border-color:#0f766e; color:#0f766e; }
     .nav-btn.current { outline:2px solid #13294b; background:#e2e8f0; }
 
@@ -41,6 +41,7 @@
     .code-row { display:flex; gap:8px; align-items:center; }
     .code-row input { margin-bottom:0; }
     .code-msg { color:#92400e; font-size:13px; font-weight:600; margin-bottom:8px; }
+    #timer { font-variant-numeric:lining-nums; direction:ltr; }
 
     @media (max-width: 720px) {
       .q-layout { flex-direction:column; }
@@ -54,7 +55,7 @@
       <strong id="examTitle">اختبار الرياضيات</strong>
       <span id="termBadge" class="term-badge"></span>
     </div>
-    <span id="timer">٤٠:٠٠</span>
+    <span id="timer">40:00</span>
   </div>
   <div class="wrap">
     <div class="card">
@@ -108,9 +109,10 @@
 
     const hasArabic = (s) => /[\u0600-\u06FF]/.test(String(s || ""));
     const hasLatin = (s) => /[A-Za-z]/.test(String(s || ""));
-    const toEnDigits = (v) => String(v ?? "").replace(/[٠-٩]/g, (d) => "0123456789"["٠١٢٣٤٥٦٧٨٩".indexOf(d)]);
-    const toArDigits = (v) => String(v ?? "").replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[d]);
-    const fmtText = (val, isEn) => isEn ? toEnDigits(val) : toArDigits(val);
+    const toEnDigits = (v) => String(v ?? "")
+      .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632))
+      .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776));
+    const fmtText = (val) => toEnDigits(val);
 
     function isEnglishQuestion(item) {
       const lang = String(item.lang || "").trim().toLowerCase();
@@ -175,7 +177,7 @@
         rem--;
         const m = String(Math.floor(rem / 60)).padStart(2, "0");
         const s = String(rem % 60).padStart(2, "0");
-        document.getElementById("timer").textContent = toArDigits(`${m}:${s}`);
+        document.getElementById("timer").textContent = `${m}:${s}`;
         if (rem <= 0) { clearInterval(iv); finish(true); }
       }, 1000);
     }
@@ -190,14 +192,14 @@
         ? (isEn
             ? [{ v: "true", l: "True" }, { v: "false", l: "False" }]
             : [{ v: "true", l: "صح" }, { v: "false", l: "خطأ" }])
-        : item.opts.map((o, i) => ({ v: String(i + 1), l: fmtText(o, isEn) }));
+        : item.opts.map((o, i) => ({ v: String(i + 1), l: fmtText(o) }));
 
       const optsHtml = list.map((it, i) => {
         const isSel = answers[cur] === it.v;
         return `
           <label class="opt ${isSel ? "selected" : ""}" dir="${dir}">
             <input type="radio" name="q" value="${it.v}" ${isSel ? "checked" : ""}>
-            <span class="opt-badge">${fmtText(i + 1, isEn)}</span>
+            <span class="opt-badge">${i + 1}</span>
             <span class="opt-text" style="text-align:${isEn ? "left" : "right"};"><bdi>${it.l}</bdi></span>
           </label>
         `;
@@ -211,8 +213,8 @@
         <div class="q-layout">
           <div class="q-main" dir="${dir}">
             <div class="q-title" style="text-align:${isEn ? "left" : "right"};">
-              <span class="q-num">${isEn ? `Q ${cur + 1} / ${QS.length}:` : `سؤال ${toArDigits(cur + 1)} / ${toArDigits(QS.length)}:`}</span>
-              <bdi>${fmtText(item.q, isEn)}</bdi>
+              <span class="q-num">${isEn ? `Q ${cur + 1} / ${QS.length}:` : `سؤال ${cur + 1} / ${QS.length}:`}</span>
+              <bdi>${fmtText(item.q)}</bdi>
             </div>
             <div class="opts-list">${optsHtml}</div>
           </div>
@@ -233,7 +235,7 @@
 
     function renderMap() {
       document.getElementById("navMap").innerHTML = QS.map((_, i) =>
-        `<button class="nav-btn ${answers[i] !== null ? "answered" : ""} ${i === cur ? "current" : ""}" onclick="cur=${i};render()">${toArDigits(i + 1)}</button>`
+        `<button class="nav-btn ${answers[i] !== null ? "answered" : ""} ${i === cur ? "current" : ""}" onclick="cur=${i};render()">${i + 1}</button>`
       ).join("");
     }
 
@@ -280,7 +282,7 @@
         msg = d.duplicate ? "الاسم مكرر في الشيت." : "تم حفظ النتيجة في Google Sheets.";
       } catch { msg = "تعذر الاتصال بالشيت."; }
 
-      document.getElementById("result").innerHTML = `<div class="card"><strong>النتيجة: ${toArDigits(score)} / ${toArDigits(QS.length)}</strong> — ${msg}</div>`;
+      document.getElementById("result").innerHTML = `<div class="card"><strong>النتيجة: ${score} / ${QS.length}</strong> — ${msg}</div>`;
     }
 
     document.getElementById("submitBtn").onclick = () => finish(false);
