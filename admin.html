@@ -64,6 +64,8 @@
             <option>المنهج السعودي</option>
             <option>المنهج الإماراتي</option>
             <option>المنهج القطري</option>
+            <option>المنهج الكويتي</option>
+            <option>المنهج العماني</option>
           </select>
         </div>
         <div>
@@ -135,6 +137,103 @@
       </div>
       <div id="qMsg" class="msg"></div>
     </section>
+
+    <section class="card">
+      <h2>4. إضافة درس جديد</h2>
+      <div class="grid">
+        <div>
+          <label for="lesId">معرف الدرس (lessonId)</label>
+          <input id="lesId" placeholder="مثال: alg_t1_les1" />
+        </div>
+        <div>
+          <label for="lesTitle">عنوان الدرس</label>
+          <input id="lesTitle" placeholder="مثال: القوى والأسس" />
+        </div>
+        <div>
+          <label for="lesCurr">المنهج</label>
+          <select id="lesCurr">
+            <option>المنهج المصري</option>
+            <option>المنهج السعودي</option>
+            <option>المنهج الإماراتي</option>
+            <option>المنهج القطري</option>
+            <option>المنهج الكويتي</option>
+            <option>المنهج العماني</option>
+          </select>
+        </div>
+        <div>
+          <label for="lesLang">اللغة</label>
+          <select id="lesLang">
+            <option>عربي</option>
+            <option>إنجليزي (Math)</option>
+          </select>
+        </div>
+        <div>
+          <label for="lesStage">المرحلة</label>
+          <select id="lesStage">
+            <option>إعدادي</option>
+            <option>ثانوي</option>
+            <option>ابتدائي</option>
+          </select>
+        </div>
+        <div>
+          <label for="lesGrade">الصف</label>
+          <input id="lesGrade" value="الصف الثالث الإعدادي" />
+        </div>
+        <div>
+          <label for="lesTerm">الترم</label>
+          <select id="lesTerm">
+            <option value="1">الترم الأول (1)</option>
+            <option value="2">الترم الثاني (2)</option>
+          </select>
+        </div>
+        <div>
+          <label for="lesVideo">رابط الفيديو (YouTube / Drive)</label>
+          <input id="lesVideo" placeholder="https://..." />
+        </div>
+        <div>
+          <label for="lesFile">رابط الملف / الملزمة (PDF / Drive)</label>
+          <input id="lesFile" placeholder="https://..." />
+        </div>
+        <div>
+          <label for="lesPriv">حالة الدرس</label>
+          <select id="lesPriv">
+            <option value="no">عام (بدون كود)</option>
+            <option value="yes">خاص (بكود طالب)</option>
+          </select>
+        </div>
+        <div>
+          <label for="lesCode">كود الدرس (اختياري)</label>
+          <input id="lesCode" placeholder="مثال: L2027" />
+        </div>
+      </div>
+      <div class="row-actions">
+        <button class="btn" type="button" id="createLessonBtn">حفظ الدرس في الشيت</button>
+        <button class="btn sec" type="button" id="genLessonCodeBtn">توليد كود عشوائي</button>
+      </div>
+      <div id="lessonMsg" class="msg"></div>
+    </section>
+
+    <section class="card">
+      <h2>5. تعيين / تحديث صورة سؤال مباشرة</h2>
+      <div class="grid">
+        <div>
+          <label for="imgExamId">معرف الاختبار (examId)</label>
+          <input id="imgExamId" placeholder="مثال: alg_t1_powers" />
+        </div>
+        <div>
+          <label for="imgQNum">رقم السؤال داخل الاختبار</label>
+          <input id="imgQNum" type="number" min="1" placeholder="مثال: 27" />
+        </div>
+        <div>
+          <label for="imgUrl">رابط الصورة (Drive أو مباشر)</label>
+          <input id="imgUrl" placeholder="https://drive.google.com/file/d/..." />
+        </div>
+      </div>
+      <div class="row-actions">
+        <button class="btn" type="button" id="setImgBtn">حفظ رابط الصورة</button>
+      </div>
+      <div id="imgMsg" class="msg"></div>
+    </section>
   </main>
 
   <script>
@@ -184,6 +283,7 @@
         const d = await r.json();
         if (d.ok) {
           document.getElementById("qExamId").value = examId;
+          document.getElementById("imgExamId").value = examId;
           showMsg("examMsg", d.message || "تم إضافة الاختبار بنجاح.", true);
         } else {
           showMsg("examMsg", d.error || "فشل الحفظ.", false);
@@ -222,6 +322,7 @@
         });
         const d = await r.json();
         if (d.ok) {
+          document.getElementById("imgExamId").value = examId;
           showMsg("qMsg", d.message || `تم رفع ${d.count} سؤال بنجاح.`, true);
           document.getElementById("qJson").value = "";
         } else {
@@ -229,6 +330,84 @@
         }
       } catch {
         showMsg("qMsg", "تعذر الاتصال بـ Apps Script.", false);
+      }
+    };
+
+    document.getElementById("genLessonCodeBtn").onclick = () => {
+      document.getElementById("lesPriv").value = "yes";
+      document.getElementById("lesCode").value = "L" + String(Math.floor(100000 + Math.random() * 900000));
+    };
+
+    document.getElementById("createLessonBtn").onclick = async () => {
+      const password = passEl.value.trim();
+      const lessonId = document.getElementById("lesId").value.trim();
+      const title = document.getElementById("lesTitle").value.trim();
+      if (!password) return showMsg("lessonMsg", "اكتب كلمة السر أولاً.", false);
+      if (!lessonId || !title) return showMsg("lessonMsg", "اكتب معرف الدرس والعنوان.", false);
+
+      try {
+        const r = await fetch(GAS_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({
+            action: "admin_create_lesson",
+            password,
+            lessonId,
+            title,
+            curriculum: document.getElementById("lesCurr").value,
+            lang: document.getElementById("lesLang").value,
+            stage: document.getElementById("lesStage").value,
+            grade: document.getElementById("lesGrade").value.trim(),
+            term: document.getElementById("lesTerm").value,
+            videoUrl: document.getElementById("lesVideo").value.trim(),
+            fileUrl: document.getElementById("lesFile").value.trim(),
+            isPrivate: document.getElementById("lesPriv").value === "yes",
+            code: document.getElementById("lesCode").value.trim()
+          })
+        });
+        const d = await r.json();
+        if (d.ok) {
+          showMsg("lessonMsg", d.message || "تم إضافة الدرس بنجاح.", true);
+        } else {
+          showMsg("lessonMsg", d.error || "فشل حفظ الدرس.", false);
+        }
+      } catch {
+        showMsg("lessonMsg", "تعذر الاتصال بـ Apps Script.", false);
+      }
+    };
+
+    document.getElementById("setImgBtn").onclick = async () => {
+      const password = passEl.value.trim();
+      const examId = document.getElementById("imgExamId").value.trim();
+      const questionNumber = Number(document.getElementById("imgQNum").value);
+      const imageUrl = document.getElementById("imgUrl").value.trim();
+
+      if (!password) return showMsg("imgMsg", "اكتب كلمة السر أولاً.", false);
+      if (!examId || !questionNumber || !imageUrl) {
+        return showMsg("imgMsg", "أدخل معرف الاختبار ورقم السؤال ورابط الصورة.", false);
+      }
+
+      try {
+        const r = await fetch(GAS_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({
+            action: "admin_set_question_image",
+            password,
+            examId,
+            questionNumber,
+            imageUrl
+          })
+        });
+        const d = await r.json();
+        if (d.ok) {
+          showMsg("imgMsg", d.message || "تم حفظ رابط الصورة.", true);
+          document.getElementById("imgUrl").value = "";
+        } else {
+          showMsg("imgMsg", d.error || "فشل تحديث الصورة.", false);
+        }
+      } catch {
+        showMsg("imgMsg", "تعذر الاتصال بـ Apps Script.", false);
       }
     };
   </script>
