@@ -4,6 +4,21 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>اختبار الرياضيات التفاعلي</title>
+  <script>
+    window.MathJax = {
+      tex: {
+        inlineMath: [["$", "$"], ["\\(", "\\)"]],
+        displayMath: [["$$", "$$"], ["\\[", "\\]"]]
+      },
+      svg: {
+        fontCache: "global"
+      },
+      startup: {
+        typeset: false
+      }
+    };
+  </script>
+  <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
   <style>
     body { margin:0; font-family:"Segoe UI",Tahoma,Arial,sans-serif; background:#f4f6f9; color:#1f2937; }
     .top { position:sticky; top:0; z-index:10; background:#13294b; color:#fff; padding:14px 20px; display:flex; justify-content:space-between; align-items:center; gap:10px; box-shadow:0 2px 8px rgba(0,0,0,.1); }
@@ -19,7 +34,7 @@
     /* تنسيق السؤال والصورة جنبه */
     .q-layout { display:flex; gap:18px; align-items:flex-start; }
     .q-main { flex:1; min-width:0; }
-    .q-title { font-size:18px; font-weight:700; line-height:1.7; margin-bottom:14px; color:#0f172a; }
+    .q-title { font-size:18px; font-weight:700; line-height:1.85; margin-bottom:14px; color:#0f172a; }
     .q-title .q-num { color:#0f766e; margin-inline-end:6px; }
     .q-img-wrap { width:260px; flex-shrink:0; border:1px solid #e2e8f0; border-radius:12px; padding:8px; background:#f8fafc; text-align:center; }
     .q-img-wrap img { width:100%; max-height:240px; object-fit:contain; border-radius:8px; display:block; }
@@ -30,9 +45,10 @@
     .opt:hover { border-color:#0f766e; background:#f8fafc; }
     .opt.selected { border-color:#0f766e; background:#f0fdfa; }
     .opt input[type="radio"] { width:18px; height:18px; margin:0; accent-color:#0f766e; flex-shrink:0; cursor:pointer; }
-    .opt-badge { width:28px; height:28px; border-radius:8px; background:#eef2ff; color:#13294b; font-weight:700; font-size:14px; display:grid; place-items:center; flex-shrink:0; }
+    .opt-badge { width:28px; height:28px; border-radius:8px; background:#eef2ff; color:#13294b; font-weight:700; font-size:14px; display:grid; place-items:center; flex-shrink:0; font-variant-numeric:lining-nums; }
     .opt.selected .opt-badge { background:#0f766e; color:#fff; }
-    .opt-text { flex:1; font-size:16px; line-height:1.5; }
+    .opt-text { flex:1; font-size:16px; line-height:1.7; }
+    mjx-container { direction:ltr; unicode-bidi:isolate; }
 
     .btn { background:#0f766e; color:#fff; border:0; padding:11px 18px; border-radius:9px; cursor:pointer; font-weight:700; font-size:15px; }
     .btn.sec { background:#475569; }
@@ -137,6 +153,16 @@
       .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776));
     const fmtText = (val) => toEnDigits(val);
 
+    function typesetMath(el) {
+      if (!el) return;
+      if (window.MathJax && typeof window.MathJax.typesetPromise === "function") {
+        if (typeof window.MathJax.typesetClear === "function") {
+          window.MathJax.typesetClear([el]);
+        }
+        window.MathJax.typesetPromise([el]).catch(() => {});
+      }
+    }
+
     function isEnglishQuestion(item) {
       const lang = String(item.lang || "").trim().toLowerCase();
       if (lang === "en" || lang === "english") return true;
@@ -193,7 +219,6 @@
       el.style.display = "none";
     }
 
-    // فحص أولي لمعرفة هل الاختبار خاص أم عام دون فتح الأسئلة أو حفظ كود
     async function probeExamAccess() {
       if (!examId) {
         showGateError("معرف الاختبار غير موجود في الرابط.");
@@ -217,7 +242,7 @@
           document.getElementById("codeWrap").style.display = "none";
         }
       } catch {
-        // لو فشل الفحص المبدئي نسمح للمستخدم بالمحاولة عند الضغط على بدء الاختبار
+        // السماح بالمحاولة عند الضغط على بدء الاختبار
       }
     }
 
@@ -253,182 +278,4 @@
       btn.textContent = "جاري التحقق...";
 
       try {
-        const termParam = currentTerm ? `&term=${encodeURIComponent(currentTerm)}` : "";
-        const r = await fetch(`${GAS_URL}?action=questions&examId=${encodeURIComponent(examId)}${termParam}&code=${encodeURIComponent(code)}&t=${Date.now()}`);
-        const d = await r.json();
-
-        if (d.title) document.getElementById("examTitle").textContent = d.title;
-        if (d.term) {
-          currentTerm = normTerm(d.term);
-          updateTermBadge();
-        }
-
-        if (d.locked) {
-          examRequiresCode = true;
-          document.getElementById("codeWrap").style.display = "block";
-          document.getElementById("codeMsg").textContent = "الكود غير صحيح أو غير مفعّل لهذا الاختبار.";
-          showGateError("الكود غير صحيح أو غير مفعّل لهذا الاختبار.");
-          return;
-        }
-
-        const rows = d.questions || [];
-        QS = rows.map(row => ({
-          type: row.type || "mcq",
-          lang: String(row.lang || row["اللغة"] || "").trim(),
-          q: row.q || row.question || "",
-          imageUrl: String(row.imageUrl || row.img || row["رابط_الصورة"] || "").trim(),
-          opts: row.opts || [row.opt1, row.opt2, row.opt3, row.opt4].filter(v => v !== undefined && String(v).trim() !== ""),
-          ans: row.ans ?? row.answer
-        }));
-
-        if (!QS.length) {
-          showGateError("لا توجد أسئلة مسجلة لهذا الاختبار في تبويب الأسئلة.");
-          return;
-        }
-
-        activeStudentName = name;
-        activeStudentNorm = n;
-
-        // استعادة الإجابات والوقت المتبقي لنفس الطالب في حال عمل تحديث للصفحة
-        const saved = loadSessionState(n);
-        if (saved && Array.isArray(saved.answers) && saved.answers.length === QS.length) {
-          answers = saved.answers;
-          cur = Math.min(Math.max(Number(saved.cur) || 0, 0), QS.length - 1);
-        } else {
-          answers = Array(QS.length).fill(null);
-          cur = 0;
-        }
-
-        const durationSec = (Number(d.duration) || Number(params.get("duration")) || 40) * 60;
-        const endAt = (saved && Number(saved.endAt) > 0) ? Number(saved.endAt) : (Date.now() + durationSec * 1000);
-
-        localStorage.setItem(sessionKey(n), JSON.stringify({
-          studentName: activeStudentName,
-          endAt: endAt,
-          answers: answers,
-          cur: cur,
-          done: false
-        }));
-
-        document.getElementById("gateCard").style.display = "none";
-        document.getElementById("examStage").style.display = "block";
-        document.getElementById("studentBar").style.display = "flex";
-        document.getElementById("studentDisplay").textContent = activeStudentName;
-        document.getElementById("qBox").style.display = "block";
-        document.getElementById("actionsRow").style.display = "flex";
-
-        render();
-        startCountdown(endAt);
-      } catch {
-        showGateError("تعذر الاتصال بـ Apps Script للتحقق من الاختبار.");
-      } finally {
-        btn.disabled = false;
-        btn.textContent = "بدء الاختبار";
-      }
-    }
-
-    function render() {
-      const item = QS[cur];
-      const isEn = isEnglishQuestion(item);
-      const dir = isEn ? "ltr" : "rtl";
-      const box = document.getElementById("qBox");
-
-      const list = item.type === "tf"
-        ? (isEn
-            ? [{ v: "true", l: "True" }, { v: "false", l: "False" }]
-            : [{ v: "true", l: "صح" }, { v: "false", l: "خطأ" }])
-        : item.opts.map((o, i) => ({ v: String(i + 1), l: fmtText(o) }));
-
-      const optsHtml = list.map((it, i) => {
-        const isSel = answers[cur] === it.v;
-        return `
-          <label class="opt ${isSel ? "selected" : ""}" dir="${dir}">
-            <input type="radio" name="q" value="${it.v}" ${isSel ? "checked" : ""}>
-            <span class="opt-badge">${i + 1}</span>
-            <span class="opt-text" style="text-align:${isEn ? "left" : "right"};"><bdi>${it.l}</bdi></span>
-          </label>
-        `;
-      }).join("");
-
-      const imgHtml = item.imageUrl
-        ? `<div class="q-img-wrap"><img src="${item.imageUrl}" alt="صورة السؤال" loading="lazy" onerror="this.parentElement.style.display='none'"></div>`
-        : "";
-
-      box.innerHTML = `
-        <div class="q-layout">
-          <div class="q-main" dir="${dir}">
-            <div class="q-title" style="text-align:${isEn ? "left" : "right"};">
-              <span class="q-num">${isEn ? `Q ${cur + 1} / ${QS.length}:` : `سؤال ${cur + 1} / ${QS.length}:`}</span>
-              <bdi>${fmtText(item.q)}</bdi>
-            </div>
-            <div class="opts-list">${optsHtml}</div>
-          </div>
-          ${imgHtml}
-        </div>
-      `;
-
-      box.querySelectorAll('input[type="radio"]').forEach(inp => {
-        inp.onchange = () => {
-          answers[cur] = inp.value;
-          saveSessionState();
-          box.querySelectorAll(".opt").forEach(el => el.classList.remove("selected"));
-          inp.closest(".opt").classList.add("selected");
-          renderMap();
-        };
-      });
-      renderMap();
-    }
-
-    function renderMap() {
-      document.getElementById("navMap").innerHTML = QS.map((_, i) =>
-        `<button type="button" class="nav-btn ${answers[i] !== null ? "answered" : ""} ${i === cur ? "current" : ""}" onclick="cur=${i};saveSessionState();render()">${i + 1}</button>`
-      ).join("");
-    }
-
-    document.getElementById("startExamBtn").onclick = enterExam;
-    document.getElementById("prevBtn").onclick = () => { if (cur > 0) { cur--; saveSessionState(); render(); } };
-    document.getElementById("nextBtn").onclick = () => { if (cur < QS.length - 1) { cur++; saveSessionState(); render(); } };
-
-    async function finish(auto = false) {
-      if (done || !QS.length) return;
-      const name = activeStudentName || document.getElementById("studentName").value.trim();
-      if (!name) return alert("اكتب اسم الطالب.");
-      const n = activeStudentNorm || norm(name);
-      if (taken().includes(n) && !auto) return alert("تم تسجيل هذا الاسم في هذا الاختبار مسبقاً.");
-
-      let score = 0;
-      QS.forEach((it, i) => {
-        if (answers[i] === null) return;
-        if (it.type === "tf") {
-          if (answers[i] === String(it.ans).toLowerCase()) score++;
-        } else if (answers[i] === String(it.ans).trim()) {
-          score++;
-        }
-      });
-
-      done = true;
-      clearInterval(iv);
-      setTimerDisplay(0);
-      localStorage.setItem(takenKey(), JSON.stringify([...new Set([...taken(), n])]));
-      localStorage.removeItem(sessionKey(n));
-
-      let msg = "لم يتم الإرسال للشيت.";
-      try {
-        const r = await fetch(GAS_URL, {
-          method: "POST",
-          headers: { "Content-Type": "text/plain;charset=utf-8" },
-          body: JSON.stringify({ studentName: name, normalizedName: n, examId, term: currentTerm, score, total: QS.length, autoSubmitted: auto })
-        });
-        const d = await r.json();
-        msg = d.duplicate ? "الاسم مكرر في الشيت." : "تم حفظ النتيجة في Google Sheets.";
-      } catch { msg = "تعذر الاتصال بالشيت."; }
-
-      document.getElementById("actionsRow").style.display = "none";
-      document.getElementById("result").innerHTML = `<div class="card"><strong>النتيجة: ${score} / ${QS.length}</strong> — ${msg}</div>`;
-    }
-
-    document.getElementById("submitBtn").onclick = () => finish(false);
-    probeExamAccess();
-  </script>
-</body>
-</html>
+        const termParam = currentTerm
