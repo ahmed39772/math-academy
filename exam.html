@@ -69,6 +69,17 @@
     #examStage, #actionsRow { display:none; }
     #timer { font-variant-numeric:lining-nums; direction:ltr; }
 
+    /* تنسيق مراجعة النتيجة النهائية */
+    .review-item { border:1px solid #e2e8f0; border-radius:12px; padding:14px; margin-top:12px; background:#fff; }
+    .review-item.ok { border-color:#0f766e; background:#f0fdfa; }
+    .review-item.bad { border-color:#dc2626; background:#fef2f2; }
+    .review-head { font-weight:700; margin-bottom:8px; color:#0f172a; line-height:1.7; }
+    .review-tag { display:inline-block; font-size:12px; font-weight:700; padding:3px 9px; border-radius:999px; margin-inline-start:8px; }
+    .review-item.ok .review-tag { background:#0f766e; color:#fff; }
+    .review-item.bad .review-tag { background:#dc2626; color:#fff; }
+    .review-lines { font-size:14px; line-height:1.8; }
+    .result-note { color:#475569; font-size:13px; margin-bottom:10px; padding:8px 12px; border-radius:9px; background:#f8fafc; border:1px solid #e2e8f0; }
+
     @media (max-width: 720px) {
       .q-layout { flex-direction:column; }
       .q-img-wrap { width:100%; box-sizing:border-box; }
@@ -136,7 +147,6 @@
 
     let currentTerm = normTerm(params.get("term") || "");
     const defaultDurationSec = (Number(params.get("duration")) || 40) * 60;
-    let rem = defaultDurationSec;
     let QS = [], answers = [], cur = 0, done = false, iv = null;
     let activeStudentName = "", activeStudentNorm = "", examRequiresCode = false;
 
@@ -190,6 +200,7 @@
     const takenKey = () => `taken_${scopePrefix()}`;
     const taken = () => { try { return JSON.parse(localStorage.getItem(takenKey()) || "[]"); } catch { return []; } };
     const sessionKey = (studentNorm) => `exam_session_${scopePrefix()}_${studentNorm}`;
+    const resultKey = (studentNorm) => `exam_result_${scopePrefix()}_${studentNorm}`;
 
     function loadSessionState(studentNorm) {
       try {
@@ -197,6 +208,20 @@
       } catch {
         return null;
       }
+    }
+
+    function loadSavedResult(studentNorm) {
+      try {
+        return JSON.parse(localStorage.getItem(resultKey(studentNorm)) || "null");
+      } catch {
+        return null;
+      }
+    }
+
+    function saveResultRecord(studentNorm, record) {
+      try {
+        localStorage.setItem(resultKey(studentNorm), JSON.stringify(record));
+      } catch {}
     }
 
     function saveSessionState() {
@@ -231,6 +256,85 @@
       const el = document.getElementById("gateErr");
       el.textContent = "";
       el.style.display = "none";
+    }
+
+    function getOptionLabel(item, val, isEn) {
+      if (val === null || val === undefined || String(val).trim() === "") return "لم يتم الاختيار";
+      const v = String(val).trim().toLowerCase();
+      if (item.type === "tf") {
+        if (v === "true" || v === "1" || v === "صح") return isEn ? "True" : "صح";
+        if (v === "false" || v === "2" || v === "0" || v === "خطأ") return isEn ? "False" : "خطأ";
+      }
+      const idx = Number(v) - 1;
+      if (Number.isInteger(idx) && item.opts && item.opts[idx] !== undefined) {
+        return `${idx + 1}) ${fmtText(item.opts[idx])}`;
+      }
+      return fmtText(val);
+    }
+
+    function isAnswerCorrect(item, userVal) {
+      if (userVal === null || userVal === undefined) return false;
+      const ansRaw = String(item.ans ?? "").trim().toLowerCase();
+      const uRaw = String(userVal).trim().toLowerCase();
+      if (item.type === "tf") {
+        const normTf = (x) => (x === "true" || x === "1" || x === "صح") ? "true" : (x === "false" || x === "2" || x === "0" || x === "خطأ") ? "false" : x;
+        return normTf(uRaw) === normTf(ansRaw);
+      }
+      return uRaw === ansRaw;
+    }
+
+    function buildReviewHtml(questions, userAnswers) {
+      return questions.map((it, i) => {
+        const isEn = isEnglishQuestion(it);
+        const ok = isAnswerCorrect(it, userAnswers[i]);
+        const userLabel = getOptionLabel(it, userAnswers[i], isEn);
+        const rightLabel = getOptionLabel(it, it.ans, isEn);
+
+        return `
+          <div class="review-item ${ok ? "ok" : "bad"}">
+            <div class="review-head">
+              <span>${isEn ? `Q ${i + 1}:` : `سؤال ${i + 1}:`} <bdi>${fmtText(it.q)}</bdi></span>
+              <span class="review-tag">${ok ? "صح" : "غلط"}</span>
+            </div>
+            <div class="review-lines">
+              <div>إجابتك: <strong><bdi>${userLabel}</bdi></strong></div>
+              ${ok ? "" : `<div>الإجابة الصحيحة: <strong><bdi>${rightLabel}</bdi></strong></div>`}
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function showResultScreen(record, isRevisit = false) {
+      done = true;
+      if (iv) clearInterval(iv);
+      setTimerDisplay(0);
+
+      document.getElementById("gateCard").style.display = "none";
+      document.getElementById("examStage").style.display = "none";
+      document.getElementById("qBox").style.display = "none";
+      document.getElementById("actionsRow").style.display = "none";
+
+      const resultEl = document.getElementById("result");
+      const reviewHtml = Array.isArray(record.questions) && record.questions.length
+        ? buildReviewHtml(record.questions, record.answers || [])
+        : `<div class="result-note">تم تسجيل إنهاء هذا الاختبار مسبقاً لهذا الطالب.</div>`;
+
+      const noteHtml = isRevisit
+        ? `<div class="result-note">تم إنهاء هذا الاختبار مسبقاً باسم <strong>${fmtText(record.studentName)}</strong> — هذه نتيجتك المحفوظة.</div>`
+        : "";
+
+      resultEl.innerHTML = `
+        <div class="card">
+          ${noteHtml}
+          <div style="font-size:18px;margin-bottom:8px;">
+            <strong>النتيجة: ${record.score} / ${record.total} (${record.pct}%)</strong> — ${record.msg || ""}
+          </div>
+          <div style="color:#475569;font-size:14px;margin-bottom:6px;">مراجعة الأسئلة:</div>
+          ${reviewHtml}
+        </div>
+      `;
+      typesetMath(resultEl);
     }
 
     async function probeExamAccess() {
@@ -280,7 +384,23 @@
       const name = document.getElementById("studentName").value.trim();
       if (!name) return showGateError("اكتب الاسم الثلاثي للطالب أولاً.");
       const n = norm(name);
-      if (taken().includes(n)) return showGateError("تم تسجيل هذا الاسم في هذا الاختبار مسبقاً.");
+
+      // لو الطالب أنهى الاختبار مسبقاً (تسليم أو انتهاء وقت) يدخل مباشرة على النتيجة والمراجعة
+      const savedResult = loadSavedResult(n);
+      if (savedResult || taken().includes(n)) {
+        activeStudentName = (savedResult && savedResult.studentName) || name;
+        activeStudentNorm = n;
+        showResultScreen(savedResult || {
+          studentName: activeStudentName,
+          score: 0,
+          total: 0,
+          pct: 0,
+          msg: "تم تسجيل الاختبار مسبقاً.",
+          answers: [],
+          questions: []
+        }, true);
+        return;
+      }
 
       const code = document.getElementById("examCode").value.trim();
       if ((examRequiresCode || codeToggle.checked) && !code) {
@@ -440,16 +560,16 @@
       const name = activeStudentName || document.getElementById("studentName").value.trim();
       if (!name) return alert("اكتب اسم الطالب.");
       const n = activeStudentNorm || norm(name);
-      if (taken().includes(n) && !auto) return alert("تم تسجيل هذا الاسم في هذا الاختبار مسبقاً.");
+
+      const existingResult = loadSavedResult(n);
+      if (taken().includes(n) && !auto && existingResult) {
+        showResultScreen(existingResult, true);
+        return;
+      }
 
       let score = 0;
       QS.forEach((it, i) => {
-        if (answers[i] === null) return;
-        if (it.type === "tf") {
-          if (answers[i] === String(it.ans).toLowerCase()) score++;
-        } else if (answers[i] === String(it.ans).trim()) {
-          score++;
-        }
+        if (isAnswerCorrect(it, answers[i])) score++;
       });
 
       done = true;
@@ -469,10 +589,25 @@
         msg = d.duplicate ? "الاسم مكرر في الشيت." : "تم حفظ النتيجة في Google Sheets.";
       } catch { msg = "تعذر الاتصال بالشيت."; }
 
-      document.getElementById("actionsRow").style.display = "none";
-      const resultEl = document.getElementById("result");
-      resultEl.innerHTML = `<div class="card"><strong>النتيجة: ${score} / ${QS.length}</strong> — ${msg}</div>`;
-      typesetMath(resultEl);
+      const pct = Math.round((score / QS.length) * 100);
+      const record = {
+        studentName: name,
+        score,
+        total: QS.length,
+        pct,
+        msg,
+        autoSubmitted: auto,
+        answers: answers.slice(),
+        questions: QS.map(q => ({
+          type: q.type,
+          lang: q.lang,
+          q: q.q,
+          opts: q.opts,
+          ans: q.ans
+        }))
+      };
+      saveResultRecord(n, record);
+      showResultScreen(record, false);
     }
 
     document.getElementById("submitBtn").onclick = () => finish(false);
